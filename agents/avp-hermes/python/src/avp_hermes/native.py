@@ -100,13 +100,17 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
             for server in c.mcp_servers or []:
                 for name in registry.get_tool_names_for_toolset(f"mcp-{server.id}"):
                     owners[name] = server.id
-            TOOLSETS["avp"] = {
+            toolset = "avp"
+            reserved = set(TOOLSETS) | {s.id for s in c.mcp_servers or []}
+            while toolset in reserved:
+                toolset += "_"
+            TOOLSETS[toolset] = {
                 "description": "Commission-selected native tools",
                 "tools": names,
                 "includes": [],
             }
             runtime = AIAgent(
-                **options, enabled_toolsets=["avp", *(s.id for s in c.mcp_servers or [])]
+                **options, enabled_toolsets=[toolset, *(f"mcp-{s.id}" for s in c.mcp_servers or [])]
             )
             if runtime.api_mode != options["api_mode"]:
                 raise RuntimeError("This Hermes model requires an unsupported API mode")
@@ -123,7 +127,7 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
             context = PluginContext(PluginManifest(name="avp-recorder"), get_plugin_manager())
             handles = observer.register(context)
             try:
-                with observer.native_auxiliary_events():
+                with observer.native_auxiliary_events(), observer.native_mcp_events():
                     outcome = runtime.run_conversation(plan.prompt)
                 observer.history(outcome.get("messages", []))
                 return outcome

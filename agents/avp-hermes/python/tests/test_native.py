@@ -1,5 +1,6 @@
 """The released Hermes loop against a local Chat Completions server, without credits."""
 
+import base64
 import http.server
 import json
 import os
@@ -123,7 +124,10 @@ def endpoint():
                     (
                         {
                             "role": "assistant",
-                            "content": "COMPACTED: File observations retained. Continue the requested task.",
+                            "content": "COMPACTED: "
+                            + "Native summary detail. " * 500
+                            + "SUMMARY_END",
+                            "reasoning_content": "Summary reasoning retained.",
                         },
                         None,
                         None,
@@ -131,7 +135,13 @@ def endpoint():
                     (
                         {},
                         "stop",
-                        {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
+                        {
+                            "prompt_tokens": 100,
+                            "completion_tokens": 10,
+                            "total_tokens": 110,
+                            "prompt_tokens_details": {"cached_tokens": 20},
+                            "completion_tokens_details": {"reasoning_tokens": 3},
+                        },
                     ),
                 ]:
                     chunk = {
@@ -305,7 +315,8 @@ def test_native_tool_round_trip(tmp_path, endpoint):
     assert [t["function"]["name"] for t in endpoint[2][0]["tools"]] == ["read_file"]
 
 
-def test_native_mcp(tmp_path, endpoint, monkeypatch):
+@pytest.mark.parametrize("server_id", ["fixture", "file", "avp", "mcp-file"])
+def test_native_mcp(tmp_path, endpoint, monkeypatch, server_id):
     monkeypatch.setenv("MCP_SOURCE_TOKEN", "mcp-fixture-secret")
     fixture = Path(__file__).resolve().parents[4] / "testing/mcp/avp_test_mcp.py"
     endpoint[1].append(
@@ -317,7 +328,7 @@ def test_native_mcp(tmp_path, endpoint, monkeypatch):
                     "id": "mcp-1",
                     "type": "function",
                     "function": {
-                        "name": "mcp__fixture__Avptest_Echo",
+                        "name": f"mcp__{server_id.replace('-', '_')}__Avptest_Echo",
                         "arguments": '{"text":"from Hermes"}',
                     },
                 }
@@ -330,7 +341,7 @@ def test_native_mcp(tmp_path, endpoint, monkeypatch):
         agents={"avp-hermes": {"enabled_tools": []}},
         mcp_servers=[
             {
-                "id": "fixture",
+                "id": server_id,
                 "type": "stdio",
                 "command": [
                     PYTHON,
@@ -342,7 +353,10 @@ def test_native_mcp(tmp_path, endpoint, monkeypatch):
             }
         ],
     )
-    assert atif.mcp_server(doc, atif.calls(doc)[0]) == "fixture"
+    assert atif.mcp_server(doc, atif.calls(doc)[0]) == server_id
+    assert {t["function"]["name"] for t in endpoint[2][0]["tools"]} == {
+        f"mcp__{server_id.replace('-', '_')}__Avptest_{name}" for name in ("Echo", "Add", "Fail")
+    }
     assert "from Hermes" in atif.results(doc)[0]["content"]
     result = atif.results(doc)[0]
     assert atif.meta(result)["structured_content"] == json.loads(result["content"])
@@ -384,16 +398,62 @@ def test_native_mcp_structured_results(tmp_path, endpoint, mode):
         expected = data
     elif mode == "only":
         assert body["result"] == data
-        expected = body
+        expected = data
     elif mode == "duplicate":
         assert json.loads(body["result"]) == data
         assert "structuredContent" not in body
-        expected = body
+        expected = data
     else:
         assert "fixture failure" in body["error"]
         expected = body
     assert atif.meta(result)["structured_content"] == expected
     assert bool(atif.meta(result).get("is_error")) == (mode == "error")
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic"])
+@pytest.mark.parametrize("mode", ["image", "embedded_image"])
+def test_native_mcp_images_survive_worker_cleanup(tmp_path, endpoint, provider, mode):
+    fixture = Path(__file__).parent / "fixtures/mcp_results.py"
+    endpoint[1].append(
+        {
+            "role": "assistant",
+            "content": "Load the image",
+            "tool_calls": [
+                {
+                    "id": "mcp-image",
+                    "type": "function",
+                    "function": {
+                        "name": "mcp__fixture__structured_result",
+                        "arguments": json.dumps({"mode": mode}),
+                    },
+                }
+            ],
+        }
+    )
+    doc = run(
+        tmp_path,
+        endpoint,
+        agents={"avp-hermes": {"enabled_tools": []}},
+        model={
+            "provider": provider,
+            "id": "claude-haiku-4-5" if provider == "anthropic" else "test-model",
+            "base_url": endpoint[0],
+            "credential": {"proxy": "test"},
+        },
+        mcp_servers=[{"id": "fixture", "type": "stdio", "command": [PYTHON, str(fixture)]}],
+    )
+    result = atif.results(doc)[0]
+    assert atif.meta(result)["structured_content"] == {"temperature": 72, "unit": "F"}
+    parts = result["content"]
+    assert isinstance(parts, list)
+    assert "Original image" in parts[0]["text"]
+    images = [part["source"] for part in parts if part["type"] == "image"]
+    assert len(images) == 1
+    assert images[0]["media_type"] == "image/png"
+    assert (tmp_path / images[0]["path"]).read_bytes() == base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR4nGP4z8BAEiJN9aiGUQ1DSgMAkPn/Afnh+ngAAAAASUVORK5CYII="
+    )
+    assert atif.output(doc) == "DONE"
 
 
 def test_native_skill_files(tmp_path, endpoint):
@@ -654,7 +714,7 @@ def test_native_invalid_structured_output(tmp_path, endpoint, answer):
     assert atif.output(doc) == (json.loads(answer) if answer.startswith("{") else answer)
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
+@pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic"])
 @pytest.mark.parametrize("delegated", [False, True])
 def test_native_compaction(tmp_path, endpoint, provider, delegated, monkeypatch):
     monkeypatch.setenv("COMPACTION_FIXTURE_KEY", "compaction-fixture-secret")
@@ -735,9 +795,11 @@ def test_native_compaction(tmp_path, endpoint, provider, delegated, monkeypatch)
         endpoint[2]
     )
     assert expected not in (tmp_path / "hermes-home/config.yaml").read_text()
-    if provider == "anthropic":
-        assert all(r["message"].endswith("SUMMARY_END") for r in summaries)
-        assert all(r["metrics"]["cached_tokens"] == 20 for r in summaries)
+    assert all(r["message"].endswith("SUMMARY_END") for r in summaries)
+    assert all(r["metrics"]["cached_tokens"] == 20 for r in summaries)
+    if provider != "anthropic":
+        assert all(r["reasoning_content"] == "Summary reasoning retained." for r in summaries)
+        assert all(r["metrics"]["extra"]["avp"]["reasoning_output_tokens"] == 3 for r in summaries)
     if delegated:
         assert any(
             "COMPACTED:" in r.get("message", "")

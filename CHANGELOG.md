@@ -11,6 +11,10 @@
 
 ### Fixed
 
+- Hermes isolates MCP server toolsets from built-in names, preserves complete
+  compaction responses, and saves original MCP structured results and images.
+  Its captured tool catalog includes Nous Research's MIT attribution.
+
 - Hermes preserves parsed tool-result JSON alongside the original text,
   including MCP `structuredContent` exposed by the runtime.
 

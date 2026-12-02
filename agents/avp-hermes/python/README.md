@@ -35,6 +35,9 @@ The override file matches Hermes's own release overrides. In particular,
 For a published adapter, install its released wheel and SDK version there
 instead of the two local editable packages.
 
+The adapter code uses Apache 2.0. Its captured Hermes tool catalog retains
+Nous Research's MIT license and attribution in `NOTICE`.
+
 ## Configuration and recording
 
 Each run starts a fresh worker process with a private Hermes profile. The
@@ -43,6 +46,8 @@ Commission allowlists select their native registry entries. Commissioned MCP
 servers connect through Hermes before the first model call; their actual tool
 names, schemas, and ownership are recorded. Skills and support files go into
 the private profile and load through `skill_view`.
+MCP servers use their explicit native toolset names, so a server named `file`
+does not enable Hermes's built-in file tools.
 
 Anthropic uses the native Messages client. OpenAI and OpenRouter use the native
 Chat Completions client, with the
@@ -67,7 +72,8 @@ The native inline mode joins children before returning their tool result.
 Native context compaction stays enabled. Its auxiliary model uses the
 Commission's explicit model route and credentials. Auxiliary lifecycle hooks
 record summary responses and their usage; session rotation preserves child
-ownership. For Anthropic, the adapter also observes Hermes's native stream
+ownership. The adapter captures full auxiliary responses before the public
+observer payload shortens them. For Anthropic, it also observes the native stream
 callback through the pinned SDK accumulator, preserving cache buckets that
 Hermes's auxiliary compatibility response otherwise drops.
 The trajectory retains the earlier responses even when Hermes removes them
@@ -89,16 +95,13 @@ Hermes profile, and project plugin and context-file discovery are disabled.
 - Models that Hermes switches to a different API mode stop before inference.
 - Browser tools, vision, persistent memory, and background review are not
   enabled by this adapter.
-- OpenAI/OpenRouter compaction summary text follows Hermes's sanitized auxiliary
-  observer payload, including its native text-length limits. Anthropic summaries
-  retain the complete native stream. Usage is recorded separately.
 - The native tool catalog is captured from the pinned runtime. The active
   session's schemas are recorded separately. Run `scripts/capture_tools.py`
   with the Hermes environment when updating the runtime.
-- Tool results retain Hermes's original text and parsed JSON when available.
-  MCP `structuredContent` is preserved when present in the runtime's JSON
-  wrapper; otherwise the parsed wrapper is saved. Content Hermes truncates
-  or removes, including original binary blocks, cannot be reconstructed.
+- Tool results retain Hermes's rendered text and parsed JSON when available.
+  Original MCP `structuredContent` and images are captured before rendering.
+  PNG, JPEG, GIF, and WebP images are saved beside the trajectory, including
+  embedded image resources. Other binary media are not saved as assets.
 - Hermes can fetch provider metadata during startup. Network confinement
   and whether those provider hosts are allowed remain launcher decisions.
 - Native integrations are tested in separate processes. Parent cancellation

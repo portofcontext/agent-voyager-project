@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from avp.recorder import Call, Part, Reasoning, Text, Usage
+from avp.recorder import Call, Image, Part, Reasoning, Recorder, Text, Usage
 
 
 def parts(message: Any) -> list[Part]:
@@ -46,3 +46,17 @@ def usage(value: dict | None) -> Usage | None:
 
 def content(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+def mcp_images(result: Any, rec: Recorder) -> list[Image]:
+    """Save original MCP image bytes without interpreting text as local file paths."""
+    images = []
+    for block in result.content:
+        if block.type == "image":
+            images.append(rec.image_base64(block.data, block.mimeType))
+        elif block.type == "resource":
+            resource = block.resource
+            mime = getattr(resource, "mimeType", None)
+            if mime and mime.startswith("image/") and getattr(resource, "blob", None):
+                images.append(rec.image_base64(resource.blob, mime))
+    return images

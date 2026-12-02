@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from avp.descriptor import Tool
+from avp.recorder import Text
 from avp.trajectory import Agent, AgentAvpExtra, AgentExtra, AgentModel, tool_definitions
 from avp_hermes import translate
 
@@ -36,6 +37,8 @@ class Observer:
         self.active_call: ContextVar[str | None] = ContextVar("avp_hermes_call", default=None)
         self.aux_request: ContextVar[str | None] = ContextVar("avp_hermes_aux", default=None)
         self.aux_messages = {}
+        self.aux_responses = {}
+        self.mcp_results = {}
         self.lock = RLock()
 
     def scope(self, session_id="", task_id="", **kwargs):
@@ -226,7 +229,12 @@ class Observer:
         with self.lock:
             if tool_call_id in self.results:
                 return
-            content = translate.content(result)
+            payload = (
+                result.get("text_summary", result)
+                if isinstance(result, dict) and result.get("_multimodal")
+                else result
+            )
+            content = translate.content(payload)
             try:
                 body = json.loads(content)
             except (ValueError, TypeError):
@@ -237,9 +245,13 @@ class Observer:
             # Hermes may retain MCP structuredContent inside its JSON wrapper.
             # Otherwise preserve the parsed runtime result alongside the original text.
             structured = body.get("structuredContent", body) if isinstance(body, dict) else body
+            native_structured, images = self.mcp_results.pop(tool_call_id, (None, []))
+            if native_structured is not None:
+                structured = native_structured
+            recorded = [Text(text=content), *images] if images else content
             self.report(
                 self.rec.result(
-                    tool_call_id, content, is_error=failed, structured_content=structured
+                    tool_call_id, recorded, is_error=failed, structured_content=structured
                 )
             )
             self.results.add(tool_call_id)
@@ -264,6 +276,7 @@ class Observer:
         **kwargs,
     ):
         snapshot = self.aux_messages.pop(kwargs.get("api_request_id"), None)
+        native_response = self.aux_responses.pop(kwargs.get("api_request_id"), None)
         if error is not None:
             return  # A failed HTTP attempt is not a model response; Hermes owns retries.
         if snapshot is not None:
@@ -285,14 +298,22 @@ class Observer:
             return
         if self.c.model.provider == "anthropic":
             raise RecordingFailed("Hermes omitted the native Anthropic compression events")
-        if not response or "assistant_message" not in response:
+        if native_response is None:
             raise RecordingFailed("Hermes omitted the completed compression response")
-        message = response["assistant_message"]
+        native, normalized = native_response
+        from agent import auxiliary_hooks  # ty: ignore[import-not-found]
+
+        message, finish_reason, usage = normalized or (
+            *auxiliary_hooks._first_choice_message(native),
+            auxiliary_hooks._usage_summary(native),
+        )
+        if isinstance(message, dict):
+            message = SimpleNamespace(**message)
         self.response(
-            SimpleNamespace(**message),
+            message,
             usage,
             finish_reason,
-            response_model,
+            auxiliary_hooks._field(native, "model"),
             auxiliary=True,
             **kwargs,
         )
@@ -301,16 +322,24 @@ class Observer:
     def native_auxiliary_events(self):
         """Observe the pinned native stream callback without changing its execution.
 
-        Hermes's Anthropic auxiliary facade drops cache buckets before its public
-        post hook. The native stream retains them, and the SDK owns accumulation.
-        Preserve Hermes's deadline/progress callback and restore it after the run.
+        Preserve full responses before the public hook sanitizes them. Anthropic's
+        auxiliary facade also drops cache buckets; its SDK stream retains them.
+        Keep native callbacks and return values intact, restoring them after the run.
         """
-        if self.c.model.provider != "anthropic":
-            yield
-            return
-        from agent import auxiliary_client  # ty: ignore[import-not-found]
+        from agent import auxiliary_client, auxiliary_hooks  # ty: ignore[import-not-found]
 
         original = auxiliary_client._anthropic_aux_stream_event_hook
+        original_finish = auxiliary_hooks.finish_aux_call_hooks
+
+        def finish(hooks, response=None, error=None, *, normalized=None):
+            if (
+                hooks is not None
+                and hooks.base.get("aux_task") == "compression"
+                and response is not None
+                and error is None
+            ):
+                self.aux_responses[hooks.base["api_request_id"]] = (response, normalized)
+            return original_finish(hooks, response, error, normalized=normalized)
 
         def factory():
             from anthropic.lib.streaming._messages import accumulate_event
@@ -332,11 +361,39 @@ class Observer:
 
             return observe
 
-        auxiliary_client._anthropic_aux_stream_event_hook = factory
+        auxiliary_hooks.finish_aux_call_hooks = finish
+        if self.c.model.provider == "anthropic":
+            auxiliary_client._anthropic_aux_stream_event_hook = factory
         try:
             yield
         finally:
             auxiliary_client._anthropic_aux_stream_event_hook = original
+            auxiliary_hooks.finish_aux_call_hooks = original_finish
+
+    @contextmanager
+    def native_mcp_events(self):
+        """Retain MCP images and structured data before Hermes renders the model view."""
+        from tools.mcp import handlers  # ty: ignore[import-not-found]
+        from tools.mcp.common import mcp_field  # ty: ignore[import-not-found]
+
+        original = handlers._render_call_tool_result
+
+        def render(result, *args, **kwargs):
+            rendered = original(result, *args, **kwargs)
+            call_id = self.active_call.get()
+            if call_id:
+                with self.lock:
+                    self.mcp_results[call_id] = (
+                        mcp_field(result, "structured_content", "structuredContent"),
+                        translate.mcp_images(result, self.rec),
+                    )
+            return rendered
+
+        handlers._render_call_tool_result = render
+        try:
+            yield
+        finally:
+            handlers._render_call_tool_result = original
 
     def compacted(self, session_id, old_session_id="", **kwargs):
         if old_session_id in self.sessions:
