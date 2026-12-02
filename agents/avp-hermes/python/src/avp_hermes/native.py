@@ -123,7 +123,8 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
             context = PluginContext(PluginManifest(name="avp-recorder"), get_plugin_manager())
             handles = observer.register(context)
             try:
-                outcome = runtime.run_conversation(plan.prompt)
+                with observer.native_auxiliary_events():
+                    outcome = runtime.run_conversation(plan.prompt)
                 observer.history(outcome.get("messages", []))
                 return outcome
             finally:

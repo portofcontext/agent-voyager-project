@@ -66,7 +66,6 @@ def profile(c: Commission, home: Path) -> dict:
     config = {
         "model": {"streaming": False},
         "compression": {"enabled": True},
-        "auxiliary": {"compression": {"provider": "main", "fallback_chain": []}},
         "delegation": {"gateway_mode": "inline"},
         "memory": {"memory_enabled": False, "user_profile_enabled": False},
         "agent": {"skip_memory": True},
@@ -76,7 +75,6 @@ def profile(c: Commission, home: Path) -> dict:
         "plugins": {"enabled": [], "hook_callback_timeout": 0},
     }
     home.mkdir(parents=True, exist_ok=True)
-    (home / "config.yaml").write_text(json.dumps(config))
     for skill in c.skills or []:
         for name, body in skill.files.items():
             path = home / "skills" / skill.name / name
@@ -96,12 +94,28 @@ def profile(c: Commission, home: Path) -> dict:
     )
     if not api_key:
         raise ValueError("Hermes requires a model credential")
+    provider = "anthropic" if c.model.provider == "anthropic" else "custom"
+    api_mode = "anthropic_messages" if c.model.provider == "anthropic" else "chat_completions"
+    base_url = c.model.base_url or PROVIDERS[c.model.provider]
+    # Hermes's auxiliary resolver can re-read profile credentials instead of the
+    # main client's explicit key. Pin the complete route, including proxy stand-ins.
+    config["auxiliary"] = {
+        "compression": {
+            "provider": provider,
+            "api_mode": api_mode,
+            "model": c.model.id,
+            "base_url": base_url,
+            "api_key": api_key,
+            "fallback_chain": [],
+        }
+    }
+    (home / "config.yaml").write_text(json.dumps(config))
     return {
         "model": c.model.id,
-        "base_url": c.model.base_url or PROVIDERS[c.model.provider],
+        "base_url": base_url,
         "api_key": api_key,
-        "provider": "anthropic" if c.model.provider == "anthropic" else "custom",
-        "api_mode": "anthropic_messages" if c.model.provider == "anthropic" else "chat_completions",
+        "provider": provider,
+        "api_mode": api_mode,
         "quiet_mode": True,
         "save_trajectories": False,
         "skip_context_files": True,

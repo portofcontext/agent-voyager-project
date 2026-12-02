@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import Any
 
 import assertions as atif
 import pytest
@@ -35,21 +36,72 @@ def endpoint():
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if self.path.endswith("/messages"):
                 requests.append(body)
-                message = responses.pop(0) if responses else {"content": "DONE"}
+                message: dict[str, Any] = (
+                    {"content": "COMPACTED: " + "Native summary detail. " * 500 + "SUMMARY_END"}
+                    if body.get("stream")
+                    else responses.pop(0)
+                    if responses
+                    else {"content": "DONE"}
+                )
+                tokens = int(message.pop("_prompt_tokens", 100))
+                content = [{"type": "text", "text": message["content"]}]
+                content += [
+                    {
+                        "type": "tool_use",
+                        "id": call["id"],
+                        "name": call["function"]["name"],
+                        "input": json.loads(call["function"]["arguments"]),
+                    }
+                    for call in message.get("tool_calls", [])
+                ]
                 payload = {
                     "id": f"r{len(requests)}",
                     "type": "message",
                     "role": "assistant",
                     "model": body["model"],
-                    "stop_reason": "end_turn",
+                    "stop_reason": "tool_use" if message.get("tool_calls") else "end_turn",
                     "stop_sequence": None,
-                    "content": [{"type": "text", "text": message["content"]}],
+                    "content": content,
                     "usage": {
-                        "input_tokens": 80,
+                        "input_tokens": tokens - 20,
                         "output_tokens": 10,
                         "cache_read_input_tokens": 20,
                     },
                 }
+                if body.get("stream"):
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    events: list[dict[str, Any]] = [
+                        {
+                            "type": "message_start",
+                            "message": {**payload, "content": [], "stop_reason": None},
+                        },
+                        {
+                            "type": "content_block_start",
+                            "index": 0,
+                            "content_block": {"type": "text", "text": ""},
+                        },
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {"type": "text_delta", "text": message["content"]},
+                        },
+                        {"type": "content_block_stop", "index": 0},
+                        {
+                            "type": "message_delta",
+                            "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                            "usage": {"output_tokens": 10},
+                        },
+                        {"type": "message_stop"},
+                    ]
+                    for event in events:
+                        self.wfile.write(
+                            (
+                                "event: " + event["type"] + "\ndata: " + json.dumps(event) + "\n\n"
+                            ).encode()
+                        )
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
@@ -537,8 +589,9 @@ def test_native_invalid_structured_output(tmp_path, endpoint, answer):
     assert atif.output(doc) == (json.loads(answer) if answer.startswith("{") else answer)
 
 
+@pytest.mark.parametrize("provider", ["openai", "anthropic"])
 @pytest.mark.parametrize("delegated", [False, True])
-def test_native_compaction(tmp_path, endpoint, delegated):
+def test_native_compaction(tmp_path, endpoint, provider, delegated):
     for i in range(10):
         path = tmp_path / f"file-{i}.txt"
         path.write_text(
@@ -592,6 +645,12 @@ def test_native_compaction(tmp_path, endpoint, delegated):
                 "enabled_tools": ["read_file", "delegate_task"] if delegated else ["read_file"]
             }
         },
+        model={
+            "provider": provider,
+            "id": "claude-haiku-4-5" if provider == "anthropic" else "test-model",
+            "base_url": endpoint[0],
+            "credential": {"proxy": "test"},
+        },
         runtime_config={
             "model": {"streaming": False, "context_length": 65536},
             "compression": {
@@ -605,6 +664,9 @@ def test_native_compaction(tmp_path, endpoint, delegated):
     )
     summaries = [r for r in atif.responses(doc) if "COMPACTED:" in r.get("message", "")]
     assert summaries, endpoint[2]
+    if provider == "anthropic":
+        assert all(r["message"].endswith("SUMMARY_END") for r in summaries)
+        assert all(r["metrics"]["cached_tokens"] == 20 for r in summaries)
     if delegated:
         assert any(
             "COMPACTED:" in r.get("message", "")

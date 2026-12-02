@@ -65,8 +65,11 @@ controls the built-in `hermes` subagent; disabling it also hides delegation.
 The native inline mode joins children before returning their tool result.
 
 Native context compaction stays enabled. Its auxiliary model uses the
-Commission's model and credentials. Auxiliary lifecycle hooks record summary
-responses and their usage; session rotation preserves child ownership.
+Commission's explicit model route and credentials. Auxiliary lifecycle hooks
+record summary responses and their usage; session rotation preserves child
+ownership. For Anthropic, the adapter also observes Hermes's native stream
+callback through the pinned SDK accumulator, preserving cache buckets that
+Hermes's auxiliary compatibility response otherwise drops.
 The trajectory retains the earlier responses even when Hermes removes them
 from the model's active context.
 
@@ -86,8 +89,9 @@ Hermes profile, and project plugin and context-file discovery are disabled.
 - Models that Hermes switches to a different API mode stop before inference.
 - Browser tools, vision, persistent memory, and background review are not
   enabled by this adapter.
-- Compaction summary text follows Hermes's sanitized auxiliary observer
-  payload, including its native text-length limits. Usage is recorded separately.
+- OpenAI/OpenRouter compaction summary text follows Hermes's sanitized auxiliary
+  observer payload, including its native text-length limits. Anthropic summaries
+  retain the complete native stream. Usage is recorded separately.
 - The native tool catalog is captured from the pinned runtime. The active
   session's schemas are recorded separately. Run `scripts/capture_tools.py`
   with the Hermes environment when updating the runtime.

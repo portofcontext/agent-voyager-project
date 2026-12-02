@@ -1,6 +1,7 @@
 """Translate Hermes lifecycle hooks, including concurrent delegated sessions."""
 
 import json
+from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import RLock
 from types import SimpleNamespace
@@ -33,6 +34,8 @@ class Observer:
         self.children = {}
         self.requests = {}
         self.active_call: ContextVar[str | None] = ContextVar("avp_hermes_call", default=None)
+        self.aux_request: ContextVar[str | None] = ContextVar("avp_hermes_aux", default=None)
+        self.aux_messages = {}
         self.lock = RLock()
 
     def scope(self, session_id="", task_id="", **kwargs):
@@ -237,6 +240,7 @@ class Observer:
     def auxiliary_before(self, model, aux_task, **kwargs):
         if model != self.c.model.id or aux_task != "compression":
             raise RecordingFailed("Hermes attempted an unconfigured auxiliary model call")
+        self.aux_request.set(kwargs["api_request_id"])
         if not self.started:
             system_prompt = self.c.system_prompt
             if system_prompt is None:
@@ -252,8 +256,28 @@ class Observer:
         response_model=None,
         **kwargs,
     ):
+        snapshot = self.aux_messages.pop(kwargs.get("api_request_id"), None)
         if error is not None:
             return  # A failed HTTP attempt is not a model response; Hermes owns retries.
+        if snapshot is not None:
+            from agent.transports import get_transport  # ty: ignore[import-not-found]
+
+            normalized = get_transport("anthropic_messages").normalize_response(snapshot)
+            self.response(
+                SimpleNamespace(
+                    content=normalized.content,
+                    tool_calls=normalized.tool_calls,
+                    reasoning=normalized.reasoning,
+                ),
+                self.runtime._usage_summary_for_api_request_hook(snapshot),
+                normalized.finish_reason,
+                snapshot.model,
+                auxiliary=True,
+                **kwargs,
+            )
+            return
+        if self.c.model.provider == "anthropic":
+            raise RecordingFailed("Hermes omitted the native Anthropic compression events")
         if not response or "assistant_message" not in response:
             raise RecordingFailed("Hermes omitted the completed compression response")
         message = response["assistant_message"]
@@ -265,6 +289,47 @@ class Observer:
             auxiliary=True,
             **kwargs,
         )
+
+    @contextmanager
+    def native_auxiliary_events(self):
+        """Observe the pinned native stream callback without changing its execution.
+
+        Hermes's Anthropic auxiliary facade drops cache buckets before its public
+        post hook. The native stream retains them, and the SDK owns accumulation.
+        Preserve Hermes's deadline/progress callback and restore it after the run.
+        """
+        if self.c.model.provider != "anthropic":
+            yield
+            return
+        from agent import auxiliary_client  # ty: ignore[import-not-found]
+
+        original = auxiliary_client._anthropic_aux_stream_event_hook
+
+        def factory():
+            from anthropic.lib.streaming._messages import accumulate_event
+
+            native_callback = original()
+            request_id = self.aux_request.get()
+            if not request_id:
+                raise RecordingFailed("Anthropic compression stream has no native request ID")
+
+            def observe(event):
+                native_callback(event)
+                try:
+                    self.aux_messages[request_id] = accumulate_event(
+                        event=event.model_copy(deep=True),
+                        current_snapshot=self.aux_messages.get(request_id),
+                    )
+                except Exception as exc:
+                    raise RecordingFailed(str(exc)) from exc
+
+            return observe
+
+        auxiliary_client._anthropic_aux_stream_event_hook = factory
+        try:
+            yield
+        finally:
+            auxiliary_client._anthropic_aux_stream_event_hook = original
 
     def compacted(self, session_id, old_session_id="", **kwargs):
         if old_session_id in self.sessions:
