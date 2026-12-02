@@ -19,6 +19,9 @@
 
 - Both SDK run plans preserve an explicitly empty system prompt.
 
+- Claude accepts a streamed tool call with no arguments, which previously
+  ended the run with a JSON decoding error.
+
 ### Added
 
 - Trajectories record the configuration the runtime used in ATIF fields and
