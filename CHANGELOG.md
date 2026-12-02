@@ -4,6 +4,10 @@
 
 ### Release preparation
 
+- Release SDK Python 0.1.0b4 and TypeScript 0.1.0-beta.4 with multi-child
+  recording, Claude Code 0.2.6 with the empty-argument streaming fix, and
+  Hermes 0.0.1 with its required SDK version.
+
 - SDKs, adapters, and the CLI install from GitHub release packages outside the
   checkout. TypeScript development uses npm workspaces; built-in Dockerfiles
   install pinned released packages without a source archive.

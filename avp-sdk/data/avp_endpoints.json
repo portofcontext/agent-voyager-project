@@ -1,6 +1,6 @@
 {
  "source": "https://models.dev/api.json",
- "fetched": "2026-11-20T15:54:22.884792Z",
+ "fetched": "2026-12-02T16:31:05.443293Z",
  "providers": {
   "302ai": {
    "base_url": "https://api.302.ai/v1",
@@ -67,13 +67,6 @@
   },
   "ai-router": {
    "base_url": "https://api.ai-router.dev/v1",
-   "auth": {
-    "header": "authorization",
-    "prefix": "Bearer "
-   }
-  },
-  "ai21": {
-   "base_url": "https://api.ai21.com/studio/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -164,14 +157,14 @@
    }
   },
   "alibaba-token-plan": {
-   "base_url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+   "base_url": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
    }
   },
   "alibaba-token-plan-cn": {
-   "base_url": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+   "base_url": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -192,6 +185,13 @@
   },
   "amd": {
    "base_url": "https://developer.amd.com.cn/radeon/api/v1",
+   "auth": {
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
+  "amd-tokenlab": {
+   "base_url": "https://api.tokenlab.amd.com/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -377,13 +377,6 @@
     "prefix": "Bearer "
    }
   },
-  "clarifai": {
-   "base_url": "https://api.clarifai.com/v2/ext/openai/v1",
-   "auth": {
-    "header": "authorization",
-    "prefix": "Bearer "
-   }
-  },
   "claudinio": {
    "base_url": "https://api.claudin.io/v1",
    "auth": {
@@ -427,6 +420,13 @@
   },
   "commandcode": {
    "base_url": "https://api.commandcode.ai/provider/v1",
+   "auth": {
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
+  "concentrate": {
+   "base_url": "https://api.concentrate.ai/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -802,7 +802,7 @@
    }
   },
   "inference": {
-   "base_url": "https://inference.net/v1",
+   "base_url": "https://api.inference.net/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -870,13 +870,6 @@
     "prefix": "Bearer "
    }
   },
-  "jad-ai": {
-   "base_url": "https://jadai.freesrv.com/v1",
-   "auth": {
-    "header": "authorization",
-    "prefix": "Bearer "
-   }
-  },
   "jalapeno": {
    "base_url": "https://api.jalapeno-cloud.ai/v1",
    "auth": {
@@ -921,6 +914,13 @@
   },
   "kilo": {
    "base_url": "https://api.kilo.ai/api/gateway",
+   "auth": {
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
+  "kimchi": {
+   "base_url": "https://llm.kimchi.dev/openai/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -1012,13 +1012,6 @@
   },
   "llmgateway-providers": {
    "base_url": "https://api.llmgateway.io/v1",
-   "auth": {
-    "header": "authorization",
-    "prefix": "Bearer "
-   }
-  },
-  "llmtech": {
-   "base_url": "https://api.llmtech.eu/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -1502,6 +1495,13 @@
     "prefix": "Bearer "
    }
   },
+  "primalabs": {
+   "base_url": "https://api.primalabs.ai/v1",
+   "auth": {
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
   "prime": {
    "base_url": "https://api.pinference.ai/api/v1",
    "auth": {
@@ -1629,7 +1629,7 @@
    }
   },
   "sarvam": {
-   "base_url": "https://api.sarvam.ai/v1",
+   "base_url": "https://api.sarvam.ai/v2",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "
@@ -1816,6 +1816,13 @@
     "prefix": "Bearer "
    }
   },
+  "tencent-token-plan-intl": {
+   "base_url": "https://tokenhub-intl.tencentcloudmaas.com/plan/v3",
+   "auth": {
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
   "tencent-tokenhub": {
    "base_url": "https://tokenhub.tencentmaas.com/v1",
    "auth": {
@@ -1881,6 +1888,13 @@
   },
   "tokengo": {
    "base_url": "https://api.tokengo.com/v1",
+   "auth": {
+    "header": "authorization",
+    "prefix": "Bearer "
+   }
+  },
+  "tokenharbor": {
+   "base_url": "https://tokenharbor.ai/v1",
    "auth": {
     "header": "authorization",
     "prefix": "Bearer "

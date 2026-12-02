@@ -6,7 +6,7 @@ license = "Apache-2.0 AND MIT"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "agent-voyager-project>=0.1.0b3",
+    "agent-voyager-project>=0.1.0b4",
     "anthropic==0.125.0",
     "jsonschema>=4.25,<5",
 ]

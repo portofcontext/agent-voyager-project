@@ -17,6 +17,7 @@ PACKAGES = {
     "agent-codex": "agents/avp-codex/python",
     "agent-deep-agents": "agents/avp-deep-agents/python",
     "agent-gemini-cli": "agents/avp-gemini-cli/typescript",
+    "agent-hermes": "agents/avp-hermes/python",
     "agent-openai-agents": "agents/avp-openai-agents/python",
     "agent-opencode": "agents/avp-opencode/typescript",
     "agent-pi": "agents/avp-pi/typescript",

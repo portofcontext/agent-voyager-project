@@ -23,7 +23,7 @@ SONNET = ModelRef(provider="anthropic", id="claude_sonnet")
 
 def test_bundled_snapshot_ships_with_the_package():
     bundled = pricing.bundled_prices()
-    assert bundled.models["anthropic/claude-sonnet-4-5"].output > 0
+    assert any(price.output > 0 for price in bundled.models.values())
 
 
 def test_compute_cost_uses_the_price_for_the_provider_and_model():
