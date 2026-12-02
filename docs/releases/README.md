@@ -78,7 +78,7 @@ by digest in `avp-cli/src/avp_cli/agents/builtins.json`.
 
 1. Update the agent version in the catalog and its Dockerfile. The Dockerfile
    installs the released adapter and SDK artifacts and needs no source context.
-2. Push the branch and run the Agent images workflow on it. It checks `ping`
+2. Push the branch and run the Agent images workflow on it. It excludes versions already pinned in the catalog and checks `ping`
    before publishing amd64 and arm64 images. Published versions are left intact.
 3. Make a new image package public in the organization's package settings.
 4. Run `make agent-images`, commit the image digests, and push before releasing

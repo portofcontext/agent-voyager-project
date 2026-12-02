@@ -4,7 +4,9 @@
 
 ### Release preparation
 
-- CLI 0.8.2 includes the released Hermes image.
+- CLI 0.8.2 includes the released Hermes image and Claude Code 0.2.6 patch.
+  Image builds exclude versions
+  already pinned in the catalog, even when registry lookups fail.
 
 - Release SDK Python 0.1.0b4 and TypeScript 0.1.0-beta.4 with multi-child
   recording, Claude Code 0.2.6 with the empty-argument streaming fix, and
