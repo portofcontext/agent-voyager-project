@@ -4,12 +4,30 @@
 
 ### Release preparation
 
+- CLI 0.8.2 includes the released Hermes image and Claude Code 0.2.6 patch.
+  Image builds exclude versions
+  already pinned in the catalog, even when registry lookups fail.
+
+- Release SDK Python 0.1.0b4 and TypeScript 0.1.0-beta.4 with multi-child
+  recording, Claude Code 0.2.6 with the empty-argument streaming fix, and
+  Hermes 0.0.1 with its required SDK version.
+
 - SDKs, adapters, and the CLI install from GitHub release packages outside the
   checkout. TypeScript development uses npm workspaces; built-in Dockerfiles
   install pinned released packages without a source archive.
 - CLI updates install the SDK artifact declared by the release manifest.
 
 ### Fixed
+
+- Hermes isolates MCP server toolsets from built-in names, preserves complete
+  compaction responses, and saves original MCP structured results and images.
+  Its captured tool catalog includes Nous Research's MIT attribution.
+
+- Hermes preserves parsed tool-result JSON alongside the original text,
+  including MCP `structuredContent` exposed by the runtime.
+
+- Hermes profiles keep model and MCP environment credentials as references,
+  resolving their values only in the runtime.
 
 - Pydantic AI preserves reported zero token usage and cost, while responses
   with missing usage remain unknown.
@@ -19,10 +37,19 @@
 
 - Both SDK run plans preserve an explicitly empty system prompt.
 
+- Claude accepts a streamed tool call with no arguments, which previously
+  ended the run with a JSON decoding error.
+
 ### Added
 
 - Document the response-recording blocker for the proposed
   [Antigravity CLI migration](docs/adapters/antigravity-migration.md).
+- A Hermes Agent adapter configures the native runtime and records model
+  responses, tool results, parallel delegated tasks, compaction, and usage as
+  ATIF trajectories. Anthropic, OpenAI, and OpenRouter use native clients;
+  schema-constrained final answers are validated before success.
+- Both SDK Recorders support multiple subagent invocations from one tool
+  call, including child system prompts, failure references, and combined usage.
 
 - Trajectories record the configuration the runtime used in ATIF fields and
   typed `extra.avp` objects. Referenced skill directories and image files are

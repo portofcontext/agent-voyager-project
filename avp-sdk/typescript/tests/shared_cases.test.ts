@@ -62,7 +62,10 @@ async function call(rec: Recorder, c: Record<string, any>): Promise<void> {
       });
       break;
     case "subagent_started":
-      await rec.subagentStarted(c.call_id, c.name, c.prompt);
+      await rec.subagentStarted(c.call_id, c.name, c.prompt, {
+        invocationId: c.invocation_id,
+        systemPrompt: c.system_prompt,
+      });
       break;
     case "subagent_stopped":
       await rec.subagentStopped(c.call_id, c.reason, {

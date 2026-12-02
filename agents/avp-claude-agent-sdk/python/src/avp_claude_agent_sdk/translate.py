@@ -205,7 +205,8 @@ class Responses:
                 else:
                     raise ValueError(f"unsupported Claude delta: {delta['type']}")
             elif kind == "content_block_stop" and index in state["arguments"]:
-                state["blocks"][index]["input"] = json.loads(state["arguments"][index])
+                # A call with no arguments streams an empty string, not "{}".
+                state["blocks"][index]["input"] = json.loads(state["arguments"][index] or "{}")
         elif kind == "message_delta":
             native = self.open[parent]["message"]
             native.update(event["delta"])

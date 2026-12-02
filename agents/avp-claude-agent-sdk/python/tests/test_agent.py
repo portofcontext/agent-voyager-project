@@ -174,6 +174,39 @@ def test_native_response_usage_and_tool_pairing(script, tmp_path):
     } == {"reason": "converged", "output": "DONE"}
 
 
+def test_a_tool_call_with_no_arguments_has_an_empty_input(script, tmp_path):
+    call = response([{"type": "tool_use", "id": "call", "name": "Bash", "input": {}}])
+    call.insert(
+        2,
+        stream(
+            {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "input_json_delta", "partial_json": ""},
+            }
+        ),
+    )
+    script.messages = [
+        init(),
+        *call,
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "call", "content": "", "is_error": False}
+                ],
+            },
+        },
+        *response(tokens=20),
+        result(),
+    ]
+    code, events = run_cli(tmp_path)
+    assert code == 0
+    assert [c["arguments"] for c in atif.calls(events)] == [{}]
+    assert atif.meta(events)["stop_reason"] == "converged"
+
+
 @pytest.mark.parametrize(
     "fields",
     [

@@ -1,11 +1,11 @@
 [project]
 name = "avp-claude-agent-sdk"
-version = "0.2.5"
+version = "0.2.6"
 description = "AVP agent over Claude Code through the Claude Agent SDK."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
-dependencies = ["agent-voyager-project>=0.1.0b3", "claude-agent-sdk==0.2.87", "jsonschema>=4"]
+dependencies = ["agent-voyager-project>=0.1.0b4", "claude-agent-sdk==0.2.87", "jsonschema>=4"]
 
 [project.scripts]
 avp-claude-agent-sdk-cli = "avp_claude_agent_sdk.cli:main"

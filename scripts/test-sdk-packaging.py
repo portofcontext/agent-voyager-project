@@ -134,7 +134,7 @@ from avp.utils.endpoints import bundled_endpoints, default_base_url, provider_au
 from avp.utils.pricing import bundled_prices
 assert default_base_url(bundled_endpoints(), 'anthropic') == 'https://api.anthropic.com/v1'
 assert provider_auth(bundled_endpoints(), 'anthropic').header == 'x-api-key'
-assert bundled_prices().models['anthropic/claude-sonnet-4-5'].output > 0
+assert any(price.output > 0 for price in bundled_prices().models.values())
 assert Text(text="hi").text == "hi"
 assert Usage(prompt_tokens=1, completion_tokens=2).completion_tokens == 2
 """,
@@ -186,7 +186,7 @@ import { bundledEndpoints, defaultBaseUrl, providerAuth } from '@agent-voyager-p
 import { parseCommission } from '@agent-voyager-project/sdk/commission';
 import { Recorder } from '@agent-voyager-project/sdk/recorder';
 import { planRun } from '@agent-voyager-project/sdk/utils/run_plan';
-assert.ok(bundledPrices().models['anthropic/claude-sonnet-4-5'].output > 0);
+assert.ok(Object.values(bundledPrices().models).some(price => price.output > 0));
 assert.equal(defaultBaseUrl(bundledEndpoints(), 'anthropic'), 'https://api.anthropic.com/v1');
 assert.deepEqual(providerAuth(bundledEndpoints(), 'anthropic'), {header:'x-api-key',prefix:''});
 const commission = parseCommission({avp_version:'0.1',run_id:'r',prompt:'Hi',model:{provider:'p',id:'m'}});

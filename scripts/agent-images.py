@@ -1,7 +1,7 @@
 """The built-in agents' published images: what the Agent images workflow
 builds, and the digests the CLI pins.
 
-    python scripts/agent-images.py matrix   # one JSON entry per agent, for the workflow
+    python scripts/agent-images.py matrix   # unpinned versions only, for the workflow
     python scripts/agent-images.py pin      # write each published image's digest to builtins.json
 
 An image is `ghcr.io/portofcontext/<agent_name>:<version>`, built from the
@@ -32,13 +32,15 @@ def repository(agent: dict[str, str]) -> str:
 
 
 def matrix(catalog: dict) -> list[dict[str, str]]:
-    return [
-        {
-            "name": name,
-            "image": f"{REGISTRY}/{repository(agent)}:{agent['version']}",
-        }
-        for name, agent in catalog["agents"].items()
-    ]
+    pending = []
+    for name, agent in catalog["agents"].items():
+        image = f"{REGISTRY}/{repository(agent)}:{agent['version']}"
+        # A recorded digest proves this version is published, even if the
+        # registry is temporarily unavailable when the workflow runs.
+        if (agent.get("image") or "").startswith(image + "@sha256:"):
+            continue
+        pending.append({"name": name, "image": image})
+    return pending
 
 
 def digest(repository: str, tag: str) -> str:

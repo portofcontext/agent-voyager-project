@@ -283,6 +283,7 @@ class _Call:
     step: dict[str, Any]
     time: datetime
     returned: bool = False
+    children: list[_Document] = field(default_factory=list)
 
 
 class Recorder:
@@ -653,11 +654,12 @@ class Recorder:
         avp = _avp(data)
         avp["finished_at"] = now.isoformat()
         avp["duration_ms"] = _ms(call.time, now)
-        child = self._subagents.get(call_id)
-        if child is not None:
-            if child.stop_reason is not None:
-                avp["is_error"] = child.stop_reason != "converged"
-            data["subagent_trajectory_ref"] = [{"trajectory_id": child.data["trajectory_id"]}]
+        if call.children:
+            if all(child.stop_reason is not None for child in call.children):
+                avp["is_error"] = any(child.stop_reason != "converged" for child in call.children)
+            data["subagent_trajectory_ref"] = [
+                {"trajectory_id": child.data["trajectory_id"]} for child in call.children
+            ]
         results = call.step.setdefault("observation", {"results": []})["results"]
         results.append(data)
         call.document.last = now
@@ -665,19 +667,28 @@ class Recorder:
     # Subagents
 
     async def subagent_started(
-        self, call_id: str, name: str, prompt: str, *, agent: Agent | None = None
+        self,
+        call_id: str,
+        name: str,
+        prompt: str,
+        *,
+        agent: Agent | None = None,
+        invocation_id: str | None = None,
+        system_prompt: str | None = None,
     ) -> None:
         """Start a subagent's trajectory for the tool call that started it.
         Report its steps with `subagent=call_id`. `agent` is what the subagent
         uses, as in `start`; its name is `name`. Without it, the subagent uses
-        the parent's model."""
+        the parent's model. For a tool call that starts several children, supply
+        a unique `invocation_id` for each and use it in subsequent reports."""
         self._check("subagent_started")
         call = self._calls.get(call_id)
         if call is None or call.returned:
             raise RecorderError(f"subagent_started: tool call {call_id!r} is unknown or returned")
-        if call_id in self._subagents:
-            raise RecorderError(f"subagent_started: {call_id!r} was already used")
-        child = self._document(f"{self.run_id}/subagent/{call_id}", name, "unknown")
+        invocation_id = invocation_id if invocation_id is not None else call_id
+        if invocation_id in self._subagents:
+            raise RecorderError(f"subagent_started: {invocation_id!r} was already used")
+        child = self._document(f"{self.run_id}/subagent/{invocation_id}", name, "unknown")
         if agent is not None:
             given = _json(agent)
         else:
@@ -690,8 +701,11 @@ class Recorder:
         now = self._now()
         child.last = now
         _avp(child.data)["started_at"] = now.isoformat()
+        if system_prompt is not None:
+            child.step(now, "system", system_prompt)
         child.step(now, "user", prompt)
-        self._subagents[call_id] = child
+        self._subagents[invocation_id] = child
+        call.children.append(child)
         call.document.children.append(child)
         call.document.data.setdefault("subagent_trajectories", []).append(child.data)
 

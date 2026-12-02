@@ -1,0 +1,595 @@
+[
+  {
+    "name": "delegate_task",
+    "description": "Spawn isolated subagents. Each gets its own conversation, terminal session, and toolset, and only its final summary returns to you.\n\nSessions without a later-result consumer (including one-shot CLI and cron) join parallel children and return results in this tool call. Otherwise runs in the background: dispatch returns live transcript paths and results re-enter as a new message when subagents finish (one message per call). Background results are delivered only BETWEEN your turns: finish whatever does not depend on them, then give a one-line status and END YOUR TURN. Never wait or poll on transcripts, artifact files, or CI for a child.\n\nUSE FOR: reasoning-heavy subtasks, work that would flood your context, or independent parallel workstreams.\nDO NOT USE FOR (use these instead):\n- Mechanical multi-step work with no reasoning needed -> execute_code\n- A single tool call -> call the tool directly\n- Tasks needing user interaction -> subagents cannot ask questions\n- Durable work that must survive this session -> cronjob or terminal(background=True, notify=True, persist_on_release=True); /stop, /new, or process exit halts running subagents (whole tree); each returns an 'interrupted' completion with partial output.\n\nRULES:\n- Children know nothing of this conversation: pass everything needed via 'context', including any required output language, tone, or style (e.g. \"respond in Chinese\").\n- Child summaries are SELF-REPORTS, not verified facts: a child claiming \"uploaded successfully\" or \"file written\" may be wrong. For external side effects (uploads, remote writes, publishing), require a verifiable handle (URL, ID, absolute path) and verify it yourself before telling the user the operation succeeded.\n- Children cannot close tracked work: a child asked to close it returns findings instead; the parent applies the transition.\n- Children inherit the parent model unless pinned via delegation.provider / delegation.model in config.yaml.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "goal": {
+                "type": "string",
+                "description": "What this subagent should accomplish. Be specific and self-contained."
+              },
+              "context": {
+                "type": "string",
+                "description": "Background THIS child needs: file paths, error messages, constraints. Each child sees only its own context \u2014 repeat shared background in every task that needs it."
+              },
+              "output_schema": {
+                "type": "object",
+                "description": "JSON Schema this child's final answer must validate against (told to the child up front; parent validates with one bounded correction retry; result gains schema_valid, plus schema_errors on failure \u2014 the child's raw text is still returned as summary, never discarded). Keep it forgiving \u2014 require only fields you will read.",
+                "properties": {},
+                "required": []
+              },
+              "images": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "description": "Images this child must SEE: local file paths or http(s) URLs \u2014 e.g. a screenshot the user sent, a design mock, a chart. Vision-capable children receive the pixels on their first turn; non-vision children get path hints for vision_analyze. Text files do NOT belong here \u2014 put paths in 'context' instead."
+              }
+            },
+            "required": [
+              "goal"
+            ]
+          },
+          "description": "One entry per subagent; several run in parallel. The user sets the entry limit with delegation.max_concurrent_children. Required when spawning.",
+          "maxItems": 10
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "spawn",
+            "list",
+            "steer",
+            "stop",
+            "continue"
+          ],
+          "default": "spawn",
+          "description": "Live control of running children: 'list' = ids/goals/status/transcripts; 'steer' = queue course-correction text into one child without stopping it; 'stop' = end one child early (partial result still returns); 'continue' = give a FINISHED child a follow-up: it resumes its own conversation and returns like a spawn. Control actions return immediately; tasks are ignored unless spawning."
+        },
+        "subagent_id": {
+          "type": "string",
+          "description": "Required for action='steer'/'stop'/'continue' (ids from the spawn response or action='list')."
+        },
+        "message": {
+          "type": "string",
+          "description": "Required for action='steer': the course correction, delivered to the child as a user message after its current tool calls. Be directive and specific. For 'continue': the child's next instruction."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "patch",
+    "description": "Targeted find-and-replace edits in files. Use this instead of sed/awk in terminal. Uses fuzzy matching (9 strategies) so minor whitespace/indentation differences won't break it. Returns a unified diff. Auto-runs syntax checks after editing. Finds a unique string and replaces it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "File path to edit."
+        },
+        "old_string": {
+          "type": "string",
+          "description": "Exact text to find and replace. Must be unique in the file unless replace_all=true. Include surrounding context lines to ensure uniqueness."
+        },
+        "new_string": {
+          "type": "string",
+          "description": "Changed replacement text; it must differ from old_string. Pass empty string '' to delete the matched text."
+        },
+        "replace_all": {
+          "type": "boolean",
+          "description": "Replace all occurrences instead of requiring a unique match",
+          "default": false
+        }
+      },
+      "required": [
+        "path",
+        "old_string",
+        "new_string"
+      ]
+    }
+  },
+  {
+    "name": "process_manage",
+    "description": "Poll, wait on, send input to, or kill terminal(background=true) processes. Completed results remain retrievable by session_id when resuming their owning conversation (up to 7 days, newest 64 results per profile; rolling output tail). poll: status + new output. log: full output, paged. wait: block until exit or timeout (partial output on timeout). write vs submit: submit appends Enter \u2014 use it to answer prompts; write sends raw bytes, no newline. close: EOF stdin. kill: terminate. handoff (subagents only): transfer a running process you started to your parent agent, which then receives its completion; `data` = one sentence on its purpose. Subagent-owned processes are otherwise killed when the subagent finishes and their notifications never reach the parent.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "list",
+            "poll",
+            "log",
+            "wait",
+            "kill",
+            "write",
+            "submit",
+            "close",
+            "handoff"
+          ]
+        },
+        "session_id": {
+          "type": "string",
+          "description": "From terminal background output; any unique prefix works ('4dae' for proc_4dae56ca81f6). Required except for 'list'."
+        },
+        "data": {
+          "type": "string",
+          "description": "Stdin text for write/submit; purpose sentence for handoff."
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Max seconds for 'wait'.",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Log line offset (default: last 200)."
+        },
+        "acknowledge": {
+          "type": "boolean",
+          "description": "'poll' on an exited process: you handled its result, so skip its notify_on_complete turn."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Max log lines.",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a text file with line numbers and pagination, or list a directory. Use this instead of cat/head/tail/ls in terminal. Output format: 'LINE_NUM|CONTENT'. Reads exceeding ~100K characters are truncated on a line boundary and return a next_offset; continue with offset to read the rest. Documents auto-extract to readable text: .ipynb, Office (.docx/.xlsx/.pptx and legacy .doc/.ppt/.xls), PDF (text layer), OpenDocument, RTF, EPUB, SQLite (.db/.sqlite: schema, row counts, first rows). Cannot read images/binary \u2014 use vision_analyze for images.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "File to read, or a directory to list with each entry's type and size (absolute, relative, or ~/path)"
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Line number to start reading from (1-indexed); negative reads the last N lines",
+          "default": 1
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of lines to read. Reads are additionally capped at a ~100K-character budget with a next_offset continuation.",
+          "default": 2000,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "search_files",
+    "description": "Search file contents or find files by name. Use this instead of grep/rg/find/ls in terminal. Ripgrep-backed, faster than shell equivalents. On macOS, broad searches above the user home automatically skip TCC-protected folders (Desktop, Documents, Downloads, Library, Movies, Music, Pictures); target one directly when access is intentional.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "description": "Regex for content search; glob (e.g. '*.py', '*config*') for file search."
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "content",
+            "files"
+          ],
+          "description": "'content' searches inside files, 'files' finds files by name.",
+          "default": "content"
+        },
+        "path": {
+          "type": "string",
+          "description": "Directory or file to search in.",
+          "default": "."
+        },
+        "file_glob": {
+          "type": "string",
+          "description": "Content search only: filter files by pattern (e.g. '*.py')."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of results.",
+          "default": 50
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Skip first N results for pagination.",
+          "default": 0
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "discovery",
+            "modified"
+          ],
+          "description": "File search only: 'discovery' is fast bounded traversal order; 'modified' is exact global newest-first and may scan the full tree.",
+          "default": "discovery"
+        },
+        "output_mode": {
+          "type": "string",
+          "enum": [
+            "content",
+            "files_only",
+            "count"
+          ],
+          "description": "Content search only: 'content' shows matching lines with line numbers, 'files_only' lists file paths, 'count' shows match counts per file.",
+          "default": "content"
+        },
+        "context": {
+          "type": "integer",
+          "description": "Content search only: lines of context before and after each match.",
+          "default": 0
+        }
+      },
+      "required": [
+        "pattern"
+      ]
+    }
+  },
+  {
+    "name": "skill_manage",
+    "description": "Create, update or delete skills: your procedural memory for recurring tasks. The operations apply atomically \u2014 any failure rolls every touched skill back. Ops: create (lands in the profile's skills directory or configured skills.create_dir; must precede that skill's other ops), patch (targeted old_string/new_string fix \u2014 preferred), write_file/remove_file (supporting files), delete (sole op only). Existing skills are modified wherever they live. Description: max 60 chars, 'Use when <trigger>. <behavior>.', never the category name (the index shows it). Write lessons, not logs: imperative rule + why, no PR numbers/dates/incident narration, one rule per lesson, references/ named by topic (extend before adding). skill_view() shows format conventions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "array",
+          "description": "Ordered ops (a single edit is a list of one); each names its target skill (lowercase, hyphens/underscores, max 64 chars). Each action is its own shape; another action's text slot is invalid.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "create"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Full SKILL.md text (YAML frontmatter + markdown body)."
+                  },
+                  "category": {
+                    "type": "string",
+                    "description": "Optional category subdir (e.g. 'devops')."
+                  }
+                },
+                "required": [
+                  "name",
+                  "action",
+                  "content"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "patch"
+                    ]
+                  },
+                  "old_string": {
+                    "type": "string",
+                    "description": "Text to find (same matching semantics as the patch tool)."
+                  },
+                  "new_string": {
+                    "type": "string",
+                    "description": "Replacement; empty string deletes the match."
+                  },
+                  "replace_all": {
+                    "type": "boolean",
+                    "description": "Replace all occurrences.",
+                    "default": false
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Optional supporting file (write_file's shape); default SKILL.md."
+                  }
+                },
+                "required": [
+                  "name",
+                  "action",
+                  "old_string",
+                  "new_string"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "patch"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Full SKILL.md rewrite (REPLACES the whole file; last resort \u2014 read it via skill_view() first)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "action",
+                  "content"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "write_file"
+                    ]
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path RELATIVE to the skill's own directory, e.g. 'references/api.md' \u2014 no leading slash, never absolute; first segment references/, templates/, scripts/, or assets/."
+                  },
+                  "file_content": {
+                    "type": "string",
+                    "description": "Full text of the supporting file."
+                  }
+                },
+                "required": [
+                  "name",
+                  "action",
+                  "file_path",
+                  "file_content"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "remove_file"
+                    ]
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Supporting file (write_file's shape)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "action",
+                  "file_path"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "delete"
+                    ]
+                  },
+                  "absorbed_into": {
+                    "type": "string",
+                    "description": "Curator consolidation only: umbrella skill that absorbed this one (must exist)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "action"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "operations"
+      ]
+    }
+  },
+  {
+    "name": "skill_view",
+    "description": "Load a skill's SKILL.md, or one of its linked references, templates or scripts. The first call returns SKILL.md plus a 'linked_files' dict; call again with file_path to read one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The skill name (use skills_list to see available skills). For plugin-provided skills, use the qualified form 'plugin:skill'."
+        },
+        "file_path": {
+          "type": "string",
+          "description": "OPTIONAL: Path to a linked file within the skill (e.g., 'references/api.md', 'templates/config.yaml', 'scripts/validate.py'). Omit to get the main SKILL.md content."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "skills_list",
+    "description": "List available skills (name + description). Use skill_view(name) to load full content.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "Optional category filter to narrow results"
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "terminal",
+    "description": "Run shell commands on the OS/shell/backend named in your environment section. The cwd and env persist between calls: activate a virtualenv or export once. Output is truncated, full text saved to a file; never pipe through head/tail just to shorten output.\n\nForeground (default) returns when done; to wait a fixed time, sleep in the foreground, never a background or polling loop. Health-check background servers separately; use process_manage for jobs. Trust the result's \"cwd\" after a cd. Do not use it to read, search or edit text files (cat, head, tail, sed -n, grep, find, sed -i, echo >, heredocs): read_file, search_files, patch and write_file do that and are tracked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Only for commands that must keep running after this call returns; returns a session_id.",
+          "default": false
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Max seconds (default 180, foreground max 600). Finishing early returns at once, so set it generously. Above 600s the command runs as a tracked background process with notify_on_complete=true (the result says so; do not re-run it).",
+          "minimum": 1
+        },
+        "workdir": {
+          "type": "string",
+          "description": "Absolute working directory for this command only."
+        },
+        "pty": {
+          "type": "boolean",
+          "description": "With background=true: pseudo-terminal for interactive CLIs (REPLs, coding agents); drive it with process_manage write/submit. Local backend only.",
+          "default": false
+        },
+        "notify": {
+          "description": "With background=true. true: one notification on exit; use it for anything that ends (builds, tests, deploys), or the job runs silently. ['pattern', ...]: notify when a line matches, only for one-shot readiness on processes that never exit; rate-limited. Omit for servers/daemons.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "heartbeat": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "With background=true: also notify every N seconds (min 60) with new output; quiet ticks are skipped. For bounded jobs you must react to mid-run, never servers. Implies notify=true; 0 = off."
+        },
+        "persist_on_release": {
+          "type": "boolean",
+          "default": false,
+          "description": "With background=true: survive session end, /new, compression and other cleanup (not host exit). Only for jobs the user explicitly wants to outlive the conversation."
+        }
+      },
+      "required": [
+        "command"
+      ]
+    }
+  },
+  {
+    "name": "todo_list",
+    "description": "Track a task list for multi-step work (3+ steps). Use for complex tasks with 3+ steps or when the user provides multiple tasks. For 'all N items' tasks, enumerate every instance as its own checklist item so none are silently dropped. Call with no parameters to read the current list.\nList order is priority. Only ONE item in_progress at a time. Break large phases into subtasks via parent. Mark an item completed only after the work is verified done, never based on intent. If something fails, cancel it and add a revised item. Always returns the full current list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "todos": {
+          "type": "array",
+          "description": "Task items to write.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string",
+                "description": "Task description"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "completed",
+                  "cancelled"
+                ]
+              },
+              "parent": {
+                "type": "string",
+                "description": "Optional id of another item, making this a nested subtask. Omit for top-level."
+              }
+            },
+            "required": [
+              "id",
+              "content",
+              "status"
+            ]
+          }
+        },
+        "merge": {
+          "type": "boolean",
+          "description": "true: update existing items by id, add new ones. false: replace the entire list with a fresh plan.",
+          "default": false
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "write_file",
+    "description": "Write content to a file, completely replacing existing content. Use this instead of echo/cat heredoc in terminal. Creates parent directories automatically. OVERWRITES the entire file \u2014 use 'patch' for targeted edits. For an EXISTING file, call read_file first: write_file refuses (file untouched) when this task has no current full read/write of the file or the file changed on disk since; on refusal, read_file, merge, then retry. Auto-runs syntax checks on .py/.json/.yaml/.toml and other linted languages; only NEW errors introduced by this write are surfaced (pre-existing errors are filtered out). The result's verified:true means the on-disk content hash was confirmed \u2014 do NOT re-read the file to check the write landed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path to the file to write (will be created if it doesn't exist, overwritten if it does)"
+        },
+        "content": {
+          "type": "string",
+          "description": "Complete content to write to the file"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    }
+  }
+]

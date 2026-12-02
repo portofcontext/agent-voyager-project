@@ -1,11 +1,20 @@
 name: GitHub Packages
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish
+        required: true
+        type: string
   push:
     tags: [sdk-python-v*, sdk-typescript-v*, cli-v*, agent-*-v*]
 
 permissions:
   contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
@@ -13,6 +22,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.14"
@@ -23,7 +34,7 @@ jobs:
         run: make sdk-python-check sdk-typescript-check sdk-data-check cli-check release-check
       - name: Build and install the release artifact
         run: |
-          package=$(python scripts/release.py resolve "$GITHUB_REF_NAME")
+          package=$(python scripts/release.py resolve "$RELEASE_TAG")
           python scripts/release.py build "$package" --out dist/release
       - uses: actions/upload-artifact@v4
         with:
@@ -46,6 +57,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/release/* --verify-tag --prerelease \
-            --title "$GITHUB_REF_NAME" \
-            --notes "Install instructions: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/releases/README.md"
+          gh release create "$RELEASE_TAG" dist/release/* --verify-tag --prerelease \
+            --title "$RELEASE_TAG" \
+            --notes "Install instructions: https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/docs/releases/README.md"

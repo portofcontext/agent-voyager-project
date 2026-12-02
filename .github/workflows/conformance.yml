@@ -75,6 +75,30 @@ jobs:
           npm install --global "@anthropic-ai/claude-code@$version"
           AVP_TEST_CLAUDE=1 uv run --no-sync pytest -q
 
+  hermes-native:
+    name: Hermes native integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Install the released Hermes source runtime
+        run: |
+          git clone --depth 1 --branch v0.23.6 https://github.com/NousResearch/hermes-agent.git /tmp/avp-hermes-runtime
+          test "$(git -C /tmp/avp-hermes-runtime rev-parse HEAD)" = a6d60eda2aa6d0bf59189a79647ca8e35600a141
+          uv venv --python 3.14 /tmp/avp-hermes-runtime/.venv
+          uv --no-config pip install --python /tmp/avp-hermes-runtime/.venv/bin/python \
+            --overrides agents/avp-hermes/python/runtime-overrides.txt \
+            -e /tmp/avp-hermes-runtime -e avp-sdk/python -e agents/avp-hermes/python 'mcp>=1.28,<2'
+      - name: Exercise native responses, tools, MCP, and skills
+        env:
+          AVP_TEST_HERMES: "1"
+          AVP_HERMES_TEST_PYTHON: /tmp/avp-hermes-runtime/.venv/bin/python
+        run: uv run --project agents/avp-hermes/python pytest -q agents/avp-hermes/python/tests/test_native.py
+
   atif-ecosystem:
     name: Upstream ATIF consumers
     runs-on: ubuntu-latest

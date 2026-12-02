@@ -9,19 +9,19 @@ names the released SDK artifact a dependent package needs.
 Python SDK:
 
 ```sh
-uv pip install https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b3/agent_voyager_project-0.1.0b3-py3-none-any.whl
+uv pip install https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl
 ```
 
 TypeScript SDK:
 
 ```sh
-npm install https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-typescript-v0.1.0-beta.3/agent-voyager-project-sdk-0.1.0-beta.3.tgz
+npm install https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-typescript-v0.1.0-beta.4/agent-voyager-project-sdk-0.1.0-beta.4.tgz
 ```
 
 CLI:
 
 ```sh
-uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b3/agent_voyager_project-0.1.0b3-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.1/avp_cli-0.8.1-py3-none-any.whl
+uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.2/avp_cli-0.8.2-py3-none-any.whl
 avp --help
 ```
 
@@ -67,6 +67,10 @@ version. Existing tags are never overwritten. Bump the version for another
 release. Tags are `sdk-python-v<version>`, `sdk-typescript-v<version>`,
 `agent-<name>-v<version>`, and `cli-v<version>`.
 
+To retry publication of an existing tag, run
+`gh workflow run release.yml --ref main -f tag=<tag>`. It checks out that tag,
+runs the same validation, and refuses to overwrite an existing release.
+
 ### Built-in agent images
 
 The CLI installs images at `ghcr.io/portofcontext/<agent_name>:<version>`, pinned
@@ -74,7 +78,7 @@ by digest in `avp-cli/src/avp_cli/agents/builtins.json`.
 
 1. Update the agent version in the catalog and its Dockerfile. The Dockerfile
    installs the released adapter and SDK artifacts and needs no source context.
-2. Push the branch and run the Agent images workflow on it. It checks `ping`
+2. Push the branch and run the Agent images workflow on it. It excludes versions already pinned in the catalog and checks `ping`
    before publishing amd64 and arm64 images. Published versions are left intact.
 3. Make a new image package public in the organization's package settings.
 4. Run `make agent-images`, commit the image digests, and push before releasing

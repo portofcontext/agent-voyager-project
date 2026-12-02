@@ -1,5 +1,6 @@
 """Release tags must identify the exact package version being built."""
 
+import runpy
 import subprocess
 import tempfile
 import threading
@@ -38,6 +39,27 @@ class ReleaseTests(unittest.TestCase):
                 url = release.sdk_url(package)
                 self.assertIn("/releases/download/sdk-", url)
                 self.assertTrue(url.endswith((".whl", ".tgz")))
+
+    def test_image_matrix_preserves_pinned_versions(self) -> None:
+        image_tools = runpy.run_path(str(release.ROOT / "scripts/agent-images.py"))
+        old = "ghcr.io/portofcontext/avp-example:1@sha256:abc"
+        catalog = {
+            "agents": {
+                "published": {"agent_name": "avp-example", "version": "1", "image": old},
+                "updated": {"agent_name": "avp-example", "version": "2", "image": old},
+                "new": {"agent_name": "avp-new", "version": "1", "image": None},
+            }
+        }
+        self.assertEqual(
+            image_tools["matrix"](catalog),
+            [
+                {"name": "updated", "image": "ghcr.io/portofcontext/avp-example:2"},
+                {"name": "new", "image": "ghcr.io/portofcontext/avp-new:1"},
+            ],
+        )
+        self.assertEqual(
+            image_tools["matrix"]({"agents": {"published": catalog["agents"]["published"]}}), []
+        )
 
     def test_dirty_tree_cannot_be_tagged(self) -> None:
         with patch.object(release, "run", return_value=" M file") as run:

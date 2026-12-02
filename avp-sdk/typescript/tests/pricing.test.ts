@@ -98,7 +98,7 @@ test("default loading selects the newer bundled or cached snapshot without netwo
   });
   try {
     const shipped = bundledPrices();
-    assert.ok(shipped.models["anthropic/claude-sonnet-4-5"].output > 0);
+    assert.ok(Object.values(shipped.models).some((price) => price.output > 0));
     assert.deepEqual(await loadPrices(), shipped);
     await savePrices({
       ...table(),

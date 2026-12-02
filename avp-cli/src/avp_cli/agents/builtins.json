@@ -2,8 +2,8 @@
   "agents": {
     "claude-code": {
       "agent_name": "avp-claude-agent-sdk",
-      "version": "0.2.5",
-      "image": "ghcr.io/portofcontext/avp-claude-agent-sdk:0.2.5@sha256:6b4a7c6b8dbaae8c4264396056555199f9cfa0c3e5b2174ed6d87538bb111bd8"
+      "version": "0.2.6",
+      "image": "ghcr.io/portofcontext/avp-claude-agent-sdk:0.2.6@sha256:cb740b5c46e0104a7d5d88ae4de0a11844da89447075bb7dae722695d28f5066"
     },
     "codex": {
       "agent_name": "avp-codex",
@@ -19,6 +19,11 @@
       "agent_name": "avp-gemini-cli",
       "version": "0.1.4",
       "image": "ghcr.io/portofcontext/avp-gemini-cli:0.1.4@sha256:d84651187663e2e8c5bcd19e5d8910b6bb9834ef2c7a75f058d9058ba0968039"
+    },
+    "hermes": {
+      "agent_name": "avp-hermes",
+      "version": "0.0.1",
+      "image": "ghcr.io/portofcontext/avp-hermes:0.0.1@sha256:69499e221d0f507d18f0f2c0bc018e963f8abe7dd80725105a577724d2cb57e9"
     },
     "openai-agents": {
       "agent_name": "avp-openai-agents",
