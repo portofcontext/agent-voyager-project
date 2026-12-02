@@ -47,7 +47,13 @@ async def _call(rec: Recorder, call: dict[str, Any]) -> None:
             structured_content=call.get("structured_content"),
         )
     elif name == "subagent_started":
-        await rec.subagent_started(call["call_id"], call["name"], call["prompt"])
+        await rec.subagent_started(
+            call["call_id"],
+            call["name"],
+            call["prompt"],
+            invocation_id=call.get("invocation_id"),
+            system_prompt=call.get("system_prompt"),
+        )
     elif name == "subagent_stopped":
         usage = call.get("usage")
         await rec.subagent_stopped(

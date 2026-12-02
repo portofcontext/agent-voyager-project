@@ -1,0 +1,3 @@
+# The upstream v0.23.6 source environment uses these same overrides.
+Pillow==13.0.0
+cryptography==50.0.2

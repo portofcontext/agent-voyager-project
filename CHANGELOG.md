@@ -11,6 +11,16 @@
 
 ### Fixed
 
+- Hermes isolates MCP server toolsets from built-in names, preserves complete
+  compaction responses, and saves original MCP structured results and images.
+  Its captured tool catalog includes Nous Research's MIT attribution.
+
+- Hermes preserves parsed tool-result JSON alongside the original text,
+  including MCP `structuredContent` exposed by the runtime.
+
+- Hermes profiles keep model and MCP environment credentials as references,
+  resolving their values only in the runtime.
+
 - Pydantic AI preserves reported zero token usage and cost, while responses
   with missing usage remain unknown.
 
@@ -23,6 +33,13 @@
   ended the run with a JSON decoding error.
 
 ### Added
+
+- A Hermes Agent adapter configures the native runtime and records model
+  responses, tool results, parallel delegated tasks, compaction, and usage as
+  ATIF trajectories. Anthropic, OpenAI, and OpenRouter use native clients;
+  schema-constrained final answers are validated before success.
+- Both SDK Recorders support multiple subagent invocations from one tool
+  call, including child system prompts, failure references, and combined usage.
 
 - Trajectories record the configuration the runtime used in ATIF fields and
   typed `extra.avp` objects. Referenced skill directories and image files are

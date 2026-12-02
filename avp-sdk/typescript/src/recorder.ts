@@ -151,6 +151,7 @@ interface ToolCall {
   step: any;
   time: Date;
   returned: boolean;
+  children: Document[];
 }
 export class Recorder {
   runId: string;
@@ -495,6 +496,7 @@ export class Recorder {
           step,
           time: now,
           returned: false,
+          children: [],
         });
   }
   private content(parts: (Text | Image)[]): [any, any[]] {
@@ -585,13 +587,14 @@ export class Recorder {
       extra = avp(data);
     extra.finished_at = now.toISOString();
     extra.duration_ms = ms(call.time, now);
-    const child = this.subagents.get(id);
-    if (child) {
-      if (child.stopReason != null)
-        extra.is_error = child.stopReason !== "converged";
-      data.subagent_trajectory_ref = [
-        { trajectory_id: child.data.trajectory_id },
-      ];
+    if (call.children.length) {
+      if (call.children.every((child) => child.stopReason != null))
+        extra.is_error = call.children.some(
+          (child) => child.stopReason !== "converged",
+        );
+      data.subagent_trajectory_ref = call.children.map((child) => ({
+        trajectory_id: child.data.trajectory_id,
+      }));
     }
     (call.step.observation ??= { results: [] }).results.push(data);
     call.document.last = now;
@@ -600,7 +603,11 @@ export class Recorder {
     id: string,
     name: string,
     prompt: string,
-    options: { agent?: Agent } = {},
+    options: {
+      agent?: Agent;
+      invocationId?: string;
+      systemPrompt?: string;
+    } = {},
   ): Promise<void> {
     this.check("subagent_started");
     const call = this.calls.get(id);
@@ -608,10 +615,13 @@ export class Recorder {
       throw new RecorderError(
         `subagent_started: tool call ${id} is unknown or returned`,
       );
-    if (this.subagents.has(id))
-      throw new RecorderError(`subagent_started: ${id} was already used`);
+    const invocationId = options.invocationId ?? id;
+    if (this.subagents.has(invocationId))
+      throw new RecorderError(
+        `subagent_started: ${invocationId} was already used`,
+      );
     const child = this.document(
-      `${this.runId}/subagent/${id}`,
+      `${this.runId}/subagent/${invocationId}`,
       name,
       "unknown",
     );
@@ -629,8 +639,11 @@ export class Recorder {
     const now = this.now();
     child.last = now;
     avp(child.data).started_at = now.toISOString();
+    if (options.systemPrompt != null)
+      child.step(now, "system", options.systemPrompt);
     child.step(now, "user", prompt);
-    this.subagents.set(id, child);
+    this.subagents.set(invocationId, child);
+    call.children.push(child);
     call.document.children.push(child);
     (call.document.data.subagent_trajectories ??= []).push(child.data);
   }

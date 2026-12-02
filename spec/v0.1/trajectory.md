@@ -376,7 +376,7 @@ Each tool call MUST have an observation result on the same step, with `source_ca
 
 #### 4.2.5 Each subagent has its own trajectory
 
-Each subagent the run starts MUST have its own trajectory in `subagent_trajectories`, referenced by the result of the call that started it. That result MUST have `is_error` set to `true` exactly when the subagent's `stop_reason` isn't `converged`.
+Each subagent the run starts MUST have its own trajectory in `subagent_trajectories`, referenced by the result of the call that started it. That result MUST have `is_error` set to `true` exactly when at least one referenced subagent's `stop_reason` isn't `converged`.
 
 ## 5. Rules for readers
 

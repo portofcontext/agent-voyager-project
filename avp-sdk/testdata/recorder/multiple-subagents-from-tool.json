@@ -1,0 +1,403 @@
+{
+  "name": "multiple-subagents-from-tool",
+  "description": "One native tool call starts multiple independent children; refs, failures, abandonment and totals preserve every child once.",
+  "prices": {
+    "anthropic/claude-test-1": {
+      "input": 3.0,
+      "output": 15.0,
+      "cache_read": 0.3,
+      "cache_write": 3.75
+    },
+    "anthropic/claude-test-1-20260101": {
+      "input": 1.0,
+      "output": 5.0
+    }
+  },
+  "calls": [
+    {
+      "t": 0,
+      "call": "begin",
+      "received": {
+        "avp_version": "0.1",
+        "run_id": "run-1",
+        "model": {
+          "provider": "anthropic",
+          "id": "claude-test-1"
+        },
+        "prompt": "Do the task."
+      },
+      "descriptor": {
+        "avp_version": "0.1",
+        "agent_name": "case-agent",
+        "agent_version": "1.0.0"
+      }
+    },
+    {
+      "t": 1,
+      "call": "start",
+      "agent": {
+        "name": "ignored",
+        "version": "ignored",
+        "model_name": "claude-test-1",
+        "extra": {
+          "avp": {
+            "model": {
+              "provider": "anthropic"
+            }
+          }
+        }
+      },
+      "prompt": "Do the task."
+    },
+    {
+      "t": 100,
+      "call": "step",
+      "parts": [
+        {
+          "type": "call",
+          "id": "task-1",
+          "name": "Task",
+          "arguments": {
+            "prompt": "Look."
+          }
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 100,
+        "completion_tokens": 10
+      }
+    },
+    {
+      "t": 110,
+      "call": "subagent_started",
+      "call_id": "task-1",
+      "name": "explorer",
+      "prompt": "Look.",
+      "invocation_id": "child-a",
+      "system_prompt": "Explore carefully."
+    },
+    {
+      "t": 120,
+      "call": "subagent_started",
+      "call_id": "task-1",
+      "invocation_id": "child-b",
+      "name": "explorer",
+      "prompt": "Look elsewhere."
+    },
+    {
+      "t": 130,
+      "call": "subagent_started",
+      "call_id": "task-1",
+      "invocation_id": "child-a",
+      "name": "explorer",
+      "prompt": "Duplicate",
+      "raises": true
+    },
+    {
+      "t": 300,
+      "call": "step",
+      "parts": [
+        {
+          "type": "text",
+          "text": "A found it."
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 50,
+        "completion_tokens": 5
+      },
+      "subagent": "child-a"
+    },
+    {
+      "t": 310,
+      "call": "step",
+      "parts": [
+        {
+          "type": "text",
+          "text": "B cannot finish."
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 80,
+        "completion_tokens": 8
+      },
+      "subagent": "child-b"
+    },
+    {
+      "t": 320,
+      "call": "subagent_stopped",
+      "call_id": "child-a"
+    },
+    {
+      "t": 330,
+      "call": "subagent_stopped",
+      "call_id": "child-b",
+      "reason": "error"
+    },
+    {
+      "t": 340,
+      "call": "result",
+      "call_id": "task-1",
+      "content": "One child failed."
+    },
+    {
+      "t": 350,
+      "call": "stop",
+      "reason": "converged",
+      "output": "Partial findings."
+    }
+  ],
+  "trajectory": {
+    "schema_version": "ATIF-v1.8",
+    "session_id": "run-1",
+    "trajectory_id": "run-1",
+    "agent": {
+      "name": "case-agent",
+      "version": "1.0.0",
+      "model_name": "claude-test-1",
+      "extra": {
+        "avp": {
+          "descriptor": {
+            "avp_version": "0.1",
+            "agent_name": "case-agent",
+            "agent_version": "1.0.0"
+          },
+          "model": {
+            "provider": "anthropic"
+          }
+        }
+      }
+    },
+    "steps": [
+      {
+        "step_id": 1,
+        "timestamp": "2026-01-01T00:00:00.001000+00:00",
+        "source": "user",
+        "message": "Do the task."
+      },
+      {
+        "step_id": 2,
+        "timestamp": "2026-01-01T00:00:00.100000+00:00",
+        "source": "agent",
+        "message": "",
+        "tool_calls": [
+          {
+            "tool_call_id": "task-1",
+            "function_name": "Task",
+            "arguments": {
+              "prompt": "Look."
+            }
+          }
+        ],
+        "observation": {
+          "results": [
+            {
+              "source_call_id": "task-1",
+              "content": "One child failed.",
+              "subagent_trajectory_ref": [
+                {
+                  "trajectory_id": "run-1/subagent/child-a"
+                },
+                {
+                  "trajectory_id": "run-1/subagent/child-b"
+                }
+              ],
+              "extra": {
+                "avp": {
+                  "duration_ms": 240,
+                  "finished_at": "2026-01-01T00:00:00.340000+00:00",
+                  "is_error": true
+                }
+              }
+            }
+          ]
+        },
+        "metrics": {
+          "prompt_tokens": 100,
+          "completion_tokens": 10,
+          "cost_usd": 0.00045,
+          "extra": {
+            "avp": {
+              "cost_source": "computed"
+            }
+          }
+        },
+        "llm_call_count": 1,
+        "extra": {
+          "avp": {
+            "duration_ms": 99
+          }
+        }
+      }
+    ],
+    "final_metrics": {
+      "total_prompt_tokens": 230,
+      "total_completion_tokens": 23,
+      "total_cost_usd": 0.001035,
+      "total_steps": 2,
+      "extra": {
+        "avp": {
+          "total_responses": 3
+        }
+      }
+    },
+    "extra": {
+      "avp": {
+        "avp_version": "0.1",
+        "commission": {
+          "avp_version": "0.1",
+          "run_id": "run-1",
+          "model": {
+            "provider": "anthropic",
+            "id": "claude-test-1"
+          },
+          "prompt": "Do the task."
+        },
+        "started_at": "2026-01-01T00:00:00.001000+00:00",
+        "stopped_at": "2026-01-01T00:00:00.350000+00:00",
+        "stop_reason": "converged",
+        "output": "Partial findings."
+      }
+    },
+    "subagent_trajectories": [
+      {
+        "schema_version": "ATIF-v1.8",
+        "session_id": "run-1",
+        "trajectory_id": "run-1/subagent/child-a",
+        "agent": {
+          "name": "explorer",
+          "version": "unknown",
+          "model_name": "claude-test-1",
+          "extra": {
+            "avp": {
+              "model": {
+                "provider": "anthropic"
+              }
+            }
+          }
+        },
+        "steps": [
+          {
+            "step_id": 1,
+            "timestamp": "2026-01-01T00:00:00.110000+00:00",
+            "source": "system",
+            "message": "Explore carefully."
+          },
+          {
+            "step_id": 2,
+            "timestamp": "2026-01-01T00:00:00.110000+00:00",
+            "source": "user",
+            "message": "Look."
+          },
+          {
+            "step_id": 3,
+            "timestamp": "2026-01-01T00:00:00.300000+00:00",
+            "source": "agent",
+            "message": "A found it.",
+            "metrics": {
+              "prompt_tokens": 50,
+              "completion_tokens": 5,
+              "cost_usd": 0.000225,
+              "extra": {
+                "avp": {
+                  "cost_source": "computed"
+                }
+              }
+            },
+            "llm_call_count": 1,
+            "extra": {
+              "avp": {
+                "duration_ms": 190
+              }
+            }
+          }
+        ],
+        "final_metrics": {
+          "total_prompt_tokens": 50,
+          "total_completion_tokens": 5,
+          "total_cost_usd": 0.000225,
+          "total_steps": 3,
+          "extra": {
+            "avp": {
+              "total_responses": 1
+            }
+          }
+        },
+        "extra": {
+          "avp": {
+            "avp_version": "0.1",
+            "started_at": "2026-01-01T00:00:00.110000+00:00",
+            "stopped_at": "2026-01-01T00:00:00.320000+00:00",
+            "stop_reason": "converged"
+          }
+        }
+      },
+      {
+        "schema_version": "ATIF-v1.8",
+        "session_id": "run-1",
+        "trajectory_id": "run-1/subagent/child-b",
+        "agent": {
+          "name": "explorer",
+          "version": "unknown",
+          "model_name": "claude-test-1",
+          "extra": {
+            "avp": {
+              "model": {
+                "provider": "anthropic"
+              }
+            }
+          }
+        },
+        "steps": [
+          {
+            "step_id": 1,
+            "timestamp": "2026-01-01T00:00:00.120000+00:00",
+            "source": "user",
+            "message": "Look elsewhere."
+          },
+          {
+            "step_id": 2,
+            "timestamp": "2026-01-01T00:00:00.310000+00:00",
+            "source": "agent",
+            "message": "B cannot finish.",
+            "metrics": {
+              "prompt_tokens": 80,
+              "completion_tokens": 8,
+              "cost_usd": 0.00036,
+              "extra": {
+                "avp": {
+                  "cost_source": "computed"
+                }
+              }
+            },
+            "llm_call_count": 1,
+            "extra": {
+              "avp": {
+                "duration_ms": 190
+              }
+            }
+          }
+        ],
+        "final_metrics": {
+          "total_prompt_tokens": 80,
+          "total_completion_tokens": 8,
+          "total_cost_usd": 0.00036,
+          "total_steps": 2,
+          "extra": {
+            "avp": {
+              "total_responses": 1
+            }
+          }
+        },
+        "extra": {
+          "avp": {
+            "avp_version": "0.1",
+            "started_at": "2026-01-01T00:00:00.120000+00:00",
+            "stopped_at": "2026-01-01T00:00:00.330000+00:00",
+            "stop_reason": "error"
+          }
+        }
+      }
+    ]
+  }
+}
