@@ -12,12 +12,13 @@ from pydantic import JsonValue
 
 from avp.agent_cli import main
 from avp.commission import Commission
-from avp.recorder import Recorder, Text
+from avp.recorder import Call, Recorder, Text
 from avp.utils.run_plan import plan_run
 from avp_hermes import commission as cm
 from avp_hermes import translate
 from avp_hermes.agent import run
 from avp_hermes.descriptor import describe
+from avp_hermes.observe import Observer
 
 C: dict[str, JsonValue] = {
     "avp_version": "0.1",
@@ -78,6 +79,57 @@ def test_native_payloads_through_recorder(tmp_path):
 def test_zero_usage_is_preserved():
     usage = translate.usage({"prompt_tokens": 0, "output_tokens": 0})
     assert usage is not None and usage.prompt_tokens == usage.completion_tokens == 0
+
+
+@pytest.mark.parametrize(
+    "content,structured,failed",
+    [
+        (' {"temperature": 72} ', {"temperature": 72}, False),
+        (
+            '{"result":"Readings","structuredContent":{"temperature":72}}',
+            {"temperature": 72},
+            False,
+        ),
+        ('{"result":"Empty","structuredContent":{}}', {}, False),
+        ('{"result":{"temperature":72}}', {"result": {"temperature": 72}}, False),
+        ('{"result":"{\\"temperature\\":72}"}', {"result": '{"temperature":72}'}, False),
+        ('{"error":"missing"}', {"error": "missing"}, True),
+        ("[1,2]", [1, 2], False),
+        ("false", False, False),
+        ("0", 0, False),
+        ("plain text", None, False),
+        ('{"truncated":', None, False),
+    ],
+)
+def test_tool_result_json_through_recorder(tmp_path, content, structured, failed):
+    async def record():
+        async def sink(recording):
+            recording.write(tmp_path / "trajectory.json")
+
+        rec = Recorder(sink)
+        c = await rec.begin(C, describe())
+        assert c is not None
+        plan = plan_run(c, describe())
+        await rec.start(plan.agent, c.prompt)
+        await rec.step([Call(id="call-1", name="read_file", arguments={"path": "fixture"})])
+        pending = []
+        observer = Observer(rec, pending.append, c, plan, [], {}, None)
+        observer.result("call-1", content)
+        observer.history([{"role": "tool", "tool_call_id": "call-1", "content": content}])
+        for operation in pending:
+            await operation
+        await rec.stop("converged")
+
+    asyncio.run(record())
+    results = atif.results(atif.load(tmp_path / "trajectory.json"))
+    assert len(results) == 1
+    assert results[0]["content"] == content
+    metadata = atif.meta(results[0])
+    if structured is None:
+        assert "structured_content" not in metadata
+    else:
+        assert metadata["structured_content"] == structured
+    assert bool(metadata.get("is_error")) == failed
 
 
 def test_refusal_without_content_is_preserved():

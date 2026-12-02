@@ -234,7 +234,14 @@ class Observer:
             failed = status in {"error", "blocked", "cancelled"} or (
                 isinstance(body, dict) and bool(body.get("error"))
             )
-            self.report(self.rec.result(tool_call_id, content, is_error=failed))
+            # Hermes may retain MCP structuredContent inside its JSON wrapper.
+            # Otherwise preserve the parsed runtime result alongside the original text.
+            structured = body.get("structuredContent", body) if isinstance(body, dict) else body
+            self.report(
+                self.rec.result(
+                    tool_call_id, content, is_error=failed, structured_content=structured
+                )
+            )
             self.results.add(tool_call_id)
 
     def auxiliary_before(self, model, aux_task, **kwargs):

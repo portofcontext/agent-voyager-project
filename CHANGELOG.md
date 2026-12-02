@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Hermes preserves parsed tool-result JSON alongside the original text,
+  including MCP `structuredContent` exposed by the runtime.
+
 - Hermes profiles keep model and MCP environment credentials as references,
   resolving their values only in the runtime.
 

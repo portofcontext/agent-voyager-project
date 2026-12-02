@@ -344,6 +344,56 @@ def test_native_mcp(tmp_path, endpoint, monkeypatch):
     )
     assert atif.mcp_server(doc, atif.calls(doc)[0]) == "fixture"
     assert "from Hermes" in atif.results(doc)[0]["content"]
+    result = atif.results(doc)[0]
+    assert atif.meta(result)["structured_content"] == json.loads(result["content"])
+
+
+@pytest.mark.parametrize("mode", ["mixed", "only", "duplicate", "error"])
+def test_native_mcp_structured_results(tmp_path, endpoint, mode):
+    fixture = Path(__file__).parent / "fixtures/mcp_results.py"
+    endpoint[1].append(
+        {
+            "role": "assistant",
+            "content": "Read the temperature",
+            "tool_calls": [
+                {
+                    "id": "mcp-result",
+                    "type": "function",
+                    "function": {
+                        "name": "mcp__fixture__structured_result",
+                        "arguments": json.dumps({"mode": mode}),
+                    },
+                }
+            ],
+        }
+    )
+    doc = run(
+        tmp_path,
+        endpoint,
+        agents={"avp-hermes": {"enabled_tools": []}},
+        mcp_servers=[{"id": "fixture", "type": "stdio", "command": [PYTHON, str(fixture)]}],
+    )
+    result = atif.results(doc)[0]
+    native = endpoint[2][1]["messages"][-1]["content"]
+    # The native hook runs before Hermes wraps successful MCP content as untrusted.
+    assert result["content"] in native
+    body = json.loads(result["content"])
+    data = {"temperature": 72, "unit": "F"}
+    if mode == "mixed":
+        assert body["structuredContent"] == data
+        expected = data
+    elif mode == "only":
+        assert body["result"] == data
+        expected = body
+    elif mode == "duplicate":
+        assert json.loads(body["result"]) == data
+        assert "structuredContent" not in body
+        expected = body
+    else:
+        assert "fixture failure" in body["error"]
+        expected = body
+    assert atif.meta(result)["structured_content"] == expected
+    assert bool(atif.meta(result).get("is_error")) == (mode == "error")
 
 
 def test_native_skill_files(tmp_path, endpoint):

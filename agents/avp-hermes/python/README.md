@@ -95,8 +95,10 @@ Hermes profile, and project plugin and context-file discovery are disabled.
 - The native tool catalog is captured from the pinned runtime. The active
   session's schemas are recorded separately. Run `scripts/capture_tools.py`
   with the Hermes environment when updating the runtime.
-- MCP results are Hermes's native text representation. Original MCP
-  structured content and binary response content are not exposed here.
+- Tool results retain Hermes's original text and parsed JSON when available.
+  MCP `structuredContent` is preserved when present in the runtime's JSON
+  wrapper; otherwise the parsed wrapper is saved. Content Hermes truncates
+  or removes, including original binary blocks, cannot be reconstructed.
 - Hermes can fetch provider metadata during startup. Network confinement
   and whether those provider hosts are allowed remain launcher decisions.
 - Native integrations are tested in separate processes. Parent cancellation
