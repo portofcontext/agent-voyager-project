@@ -20,7 +20,8 @@ def secret(value):
     return value
 
 
-def secret_reference(value):
+def config_value(value):
+    """Serialize credential references without resolving their values."""
     if isinstance(value, EnvSecret):
         if value.env not in os.environ:
             raise ValueError(f"Missing credential environment variable: {value.env}")
@@ -60,14 +61,14 @@ def profile(c: Commission, home: Path) -> dict:
             entry = {
                 "command": s.command[0],
                 "args": s.command[1:],
-                "env": {k: secret_reference(v) for k, v in (s.env or {}).items()},
+                "env": {k: config_value(v) for k, v in (s.env or {}).items()},
             }
         else:
             entry = {
                 "url": s.url,
                 "transport": "streamable-http",
                 "headers": {
-                    k: secret_reference(v)
+                    k: config_value(v)
                     for k, v in (s.headers or {}).items()
                     if not isinstance(v, ProxySecret)
                 },
@@ -90,14 +91,13 @@ def profile(c: Commission, home: Path) -> dict:
             path = home / "skills" / skill.name / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body)
-    credential = c.model.credential or EnvSecret(
-        env={
-            "openai": "OPENAI_API_KEY",
-            "openrouter": "OPENROUTER_API_KEY",
-            "anthropic": "ANTHROPIC_API_KEY",
-        }[c.model.provider]
-    )
-    api_key = secret(credential)
+    credential = c.model.credential
+    default_env = {
+        "openai": "OPENAI_API_KEY",
+        "openrouter": "OPENROUTER_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+    }[c.model.provider]
+    api_key = secret(credential) if credential is not None else os.environ.get(default_env)
     if not api_key:
         raise ValueError("Hermes requires a model credential")
     provider = "anthropic" if c.model.provider == "anthropic" else "custom"
@@ -111,7 +111,9 @@ def profile(c: Commission, home: Path) -> dict:
             "api_mode": api_mode,
             "model": c.model.id,
             "base_url": base_url,
-            "api_key": secret_reference(credential),
+            "api_key": (
+                config_value(credential) if credential is not None else "${env:" + default_env + "}"
+            ),
             "fallback_chain": [],
         }
     }
