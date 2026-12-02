@@ -108,8 +108,7 @@ def test_ping_and_describe_without_hermes():
 @pytest.mark.parametrize(
     "fields",
     [
-        {"output_schema": {"type": "object"}},
-        {"model": {"provider": "anthropic", "id": "test"}},
+        {"model": {"provider": "unsupported", "id": "test"}},
         {"agents": {"avp-hermes": {"enabled_tools": ["nonexistent"]}}},
     ],
 )

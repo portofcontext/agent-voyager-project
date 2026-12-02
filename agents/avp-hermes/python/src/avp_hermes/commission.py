@@ -37,9 +37,7 @@ def refusal(c: Commission, plan: RunPlan) -> str | None:
     }:
         return "A credential reference conflicts with Hermes runtime configuration"
     if c.model.provider not in PROVIDERS:
-        return "Hermes supports OpenAI and OpenRouter chat-completions providers"
-    if c.output_schema is not None:
-        return "Hermes does not expose native final structured output"
+        return "Hermes supports Anthropic, OpenAI, and OpenRouter providers"
     if c.skills and "skill_view" in plan.turned_off.tools:
         return "Commissioned skills require Hermes's skill_view tool"
     return None
@@ -67,13 +65,15 @@ def profile(c: Commission, home: Path) -> dict:
         servers[s.id] = {**entry, "lazy": False}
     config = {
         "model": {"streaming": False},
-        "compression": {"enabled": False},
+        "compression": {"enabled": True},
+        "auxiliary": {"compression": {"provider": "main", "fallback_chain": []}},
+        "delegation": {"gateway_mode": "inline"},
         "memory": {"memory_enabled": False, "user_profile_enabled": False},
         "agent": {"skip_memory": True},
         "terminal": {"backend": "local", "cwd": str(Path.cwd())},
         "tools": {"tool_search": {"enabled": "off"}},
         "mcp_servers": servers,
-        "plugins": {"enabled": []},
+        "plugins": {"enabled": [], "hook_callback_timeout": 0},
     }
     home.mkdir(parents=True, exist_ok=True)
     (home / "config.yaml").write_text(json.dumps(config))
@@ -87,7 +87,11 @@ def profile(c: Commission, home: Path) -> dict:
         secret(credential)
         if credential is not None
         else os.environ.get(
-            "OPENAI_API_KEY" if c.model.provider == "openai" else "OPENROUTER_API_KEY"
+            {
+                "openai": "OPENAI_API_KEY",
+                "openrouter": "OPENROUTER_API_KEY",
+                "anthropic": "ANTHROPIC_API_KEY",
+            }[c.model.provider]
         )
     )
     if not api_key:
@@ -96,8 +100,8 @@ def profile(c: Commission, home: Path) -> dict:
         "model": c.model.id,
         "base_url": c.model.base_url or PROVIDERS[c.model.provider],
         "api_key": api_key,
-        "provider": "custom",
-        "api_mode": "chat_completions",
+        "provider": "anthropic" if c.model.provider == "anthropic" else "custom",
+        "api_mode": "anthropic_messages" if c.model.provider == "anthropic" else "chat_completions",
         "quiet_mode": True,
         "save_trajectories": False,
         "skip_context_files": True,

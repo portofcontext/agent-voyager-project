@@ -33,13 +33,66 @@ def endpoint():
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.path.endswith("/messages"):
+                requests.append(body)
+                message = responses.pop(0) if responses else {"content": "DONE"}
+                payload = {
+                    "id": f"r{len(requests)}",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": body["model"],
+                    "stop_reason": "end_turn",
+                    "stop_sequence": None,
+                    "content": [{"type": "text", "text": message["content"]}],
+                    "usage": {
+                        "input_tokens": 80,
+                        "output_tokens": 10,
+                        "cache_read_input_tokens": 20,
+                    },
+                }
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(payload).encode())
+                return
             if not self.path.endswith("/chat/completions"):
                 self.send_response(404)
                 self.end_headers()
                 self.wfile.write(b"{}")
                 return
             requests.append(body)
+            if body.get("stream"):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for delta, finish, usage in [
+                    (
+                        {
+                            "role": "assistant",
+                            "content": "COMPACTED: File observations retained. Continue the requested task.",
+                        },
+                        None,
+                        None,
+                    ),
+                    (
+                        {},
+                        "stop",
+                        {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
+                    ),
+                ]:
+                    chunk = {
+                        "id": "summary",
+                        "object": "chat.completion.chunk",
+                        "created": 1,
+                        "model": body["model"],
+                        "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+                        "usage": usage,
+                    }
+                    self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
+                self.wfile.write(b"data: [DONE]\n\n")
+                return
             message = responses.pop(0) if responses else {"role": "assistant", "content": "DONE"}
+            tokens = int(message.pop("_prompt_tokens", 100))
             payload = {
                 "id": f"r{len(requests)}",
                 "object": "chat.completion",
@@ -53,9 +106,9 @@ def endpoint():
                     }
                 ],
                 "usage": {
-                    "prompt_tokens": 100,
+                    "prompt_tokens": tokens,
                     "completion_tokens": 10,
-                    "total_tokens": 110,
+                    "total_tokens": tokens + 10,
                     "prompt_tokens_details": {"cached_tokens": 20},
                     "completion_tokens_details": {"reasoning_tokens": 3},
                 },
@@ -74,7 +127,7 @@ def endpoint():
     worker.join()
 
 
-def run(tmp_path, endpoint, **fields):
+def run(tmp_path, endpoint, *, runtime_config=None, expect_error=False, **fields):
     url, _, _ = endpoint
     c = {
         "avp_version": "0.1",
@@ -89,11 +142,36 @@ def run(tmp_path, endpoint, **fields):
     }
     c.update(fields)
     output = tmp_path / "trajectory.json"
+    command = [PYTHON, "-m", "avp_hermes.cli"]
+    env = dict(os.environ)
+    if runtime_config is not None:
+        env["HERMES_HOME"] = str(tmp_path / "hermes-home")
+        env["HERMES_ENABLE_PROJECT_PLUGINS"] = "0"
+        env["HERMES_SINGLE_QUERY_SESSION"] = "1"
+        env["HERMES_YOLO_MODE"] = "1"
+        command = [
+            PYTHON,
+            "-c",
+            f"""
+import json
+import logging
+from avp_hermes import commission, native
+logging.basicConfig(level=logging.INFO)
+original = commission.profile
+def profile(c, home):
+    options = original(c, home)
+    path = home / 'config.yaml'
+    config = json.loads(path.read_text())
+    config.update({runtime_config!r})
+    path.write_text(json.dumps(config))
+    return options
+commission.profile = profile
+raise SystemExit(native.main(run=native.run, describe=native.describe))
+""",
+        ]
     p = subprocess.run(
         [
-            PYTHON,
-            "-m",
-            "avp_hermes.cli",
+            *command,
             "run",
             "--commission",
             json.dumps(c),
@@ -101,13 +179,17 @@ def run(tmp_path, endpoint, **fields):
             str(output),
         ],
         cwd=tmp_path,
+        env=env,
         capture_output=True,
         text=True,
         timeout=90,
     )
     assert output.exists(), p.stderr
+    (tmp_path / "runtime.log").write_text(p.stderr)
+    (tmp_path / "requests.json").write_text(json.dumps(endpoint[2], indent=2))
     doc = atif.load(output)
-    assert not atif.errors(doc), (atif.errors(doc), p.stderr)
+    if not expect_error:
+        assert not atif.errors(doc), (atif.errors(doc), p.stderr)
     return doc
 
 
@@ -119,6 +201,28 @@ def test_native_response_and_prompt_override(tmp_path, endpoint):
     assert atif.responses(doc)[0]["metrics"]["cached_tokens"] == 20
     assert endpoint[2][0]["messages"][0] == {"role": "system", "content": ""}
     assert not endpoint[2][0].get("tools")
+
+
+@pytest.mark.parametrize("override", [None, "Exact instructions"])
+def test_native_anthropic_response(tmp_path, endpoint, override):
+    doc = run(
+        tmp_path,
+        endpoint,
+        system_prompt=override,
+        agents={"avp-hermes": {"enabled_tools": []}},
+        model={
+            "provider": "anthropic",
+            "id": "claude-haiku-4-5",
+            "base_url": endpoint[0],
+            "credential": {"proxy": "test"},
+        },
+    )
+    assert atif.output(doc) == "DONE"
+    assert atif.responses(doc)[0]["metrics"]["prompt_tokens"] == 100
+    if override is not None:
+        assert endpoint[2][0]["system"] == override
+    else:
+        assert isinstance(doc["steps"][0]["message"], str)
 
 
 def test_native_tool_round_trip(tmp_path, endpoint):
@@ -236,7 +340,8 @@ def test_native_parallel_calls_and_error(tmp_path, endpoint):
     )
 
 
-def test_native_cancellation(tmp_path, endpoint):
+@pytest.mark.parametrize("delegated", [False, True])
+def test_native_cancellation(tmp_path, endpoint, delegated):
     import time
 
     marker = tmp_path / "started"
@@ -258,6 +363,26 @@ def test_native_cancellation(tmp_path, endpoint):
             ],
         }
     )
+    if delegated:
+        endpoint[1].insert(
+            0,
+            {
+                "role": "assistant",
+                "content": "Delegate the wait",
+                "tool_calls": [
+                    {
+                        "id": "delegate-wait",
+                        "type": "function",
+                        "function": {
+                            "name": "delegate_task",
+                            "arguments": json.dumps(
+                                {"tasks": [{"goal": "Run the terminal wait task."}]}
+                            ),
+                        },
+                    }
+                ],
+            },
+        )
     c = {
         "avp_version": "0.1",
         "run_id": "cancel",
@@ -268,7 +393,11 @@ def test_native_cancellation(tmp_path, endpoint):
             "base_url": endpoint[0],
             "credential": {"proxy": "test"},
         },
-        "agents": {"avp-hermes": {"enabled_tools": ["terminal"]}},
+        "agents": {
+            "avp-hermes": {
+                "enabled_tools": ["terminal", "delegate_task"] if delegated else ["terminal"]
+            }
+        },
     }
     output = tmp_path / "trajectory.json"
     process = subprocess.Popen(
@@ -296,7 +425,198 @@ def test_native_cancellation(tmp_path, endpoint):
         _, stderr = process.communicate(timeout=20)
         assert output.exists(), stderr
         assert atif.meta(atif.load(output))["stop_reason"] == "interrupted"
+        if delegated:
+            children = atif.load(output)["subagent_trajectories"]
+            assert len(children) == 1
+            assert atif.meta(children[0])["stop_reason"] in {"interrupted", "abandoned"}
     finally:
         if process.poll() is None:
             process.kill()
             process.communicate()
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic"])
+def test_native_structured_output(tmp_path, endpoint, provider):
+    endpoint[1].append({"role": "assistant", "content": '{"answer":42}'})
+    schema = {
+        "type": "object",
+        "properties": {"answer": {"type": "integer"}},
+        "required": ["answer"],
+        "additionalProperties": False,
+    }
+    doc = run(
+        tmp_path,
+        endpoint,
+        output_schema=schema,
+        model={
+            "provider": provider,
+            "id": "claude-haiku-4-5" if provider == "anthropic" else "test-model",
+            "base_url": endpoint[0],
+            "credential": {"proxy": "test"},
+        },
+    )
+    assert atif.output(doc) == {"answer": 42}
+    request = endpoint[2][0]
+    actual = (
+        request["output_config"]["format"]["schema"]
+        if provider == "anthropic"
+        else request["response_format"]["json_schema"]["schema"]
+    )
+    assert actual == schema
+
+
+def test_native_parallel_delegation(tmp_path, endpoint):
+    endpoint[1].extend(
+        [
+            {
+                "role": "assistant",
+                "content": "Delegate",
+                "tool_calls": [
+                    {
+                        "id": "batch",
+                        "type": "function",
+                        "function": {
+                            "name": "delegate_task",
+                            "arguments": json.dumps(
+                                {
+                                    "tasks": [{"goal": "Say CHILD_A"}, {"goal": "Say CHILD_B"}],
+                                }
+                            ),
+                        },
+                    }
+                ],
+            },
+            {"role": "assistant", "content": "CHILD_A"},
+            {"role": "assistant", "content": "CHILD_B"},
+            {"role": "assistant", "content": '{"children":2}'},
+        ]
+    )
+    doc = run(
+        tmp_path,
+        endpoint,
+        agents={"avp-hermes": {"enabled_tools": ["delegate_task"]}},
+        output_schema={
+            "type": "object",
+            "properties": {"children": {"type": "integer"}},
+            "required": ["children"],
+        },
+    )
+    children = doc["subagent_trajectories"]
+    assert len(children) == 2
+    assert all(atif.meta(child)["stop_reason"] == "converged" for child in children)
+    assert sum(step["source"] == "agent" for step in doc["steps"]) == 2
+    assert all(len(atif.responses(child)) == 1 for child in children)
+    assert doc["final_metrics"]["total_prompt_tokens"] == 400
+    assert len(atif.results(doc)[0]["subagent_trajectory_ref"]) == 2
+    assert all(not request.get("tools") for request in endpoint[2][1:3])
+    assert all("response_format" not in request for request in endpoint[2][1:3])
+    assert atif.output(doc) == {"children": 2}
+
+
+def test_native_disabled_delegation(tmp_path, endpoint):
+    doc = run(tmp_path, endpoint, agents={"avp-hermes": {"enabled_subagents": []}})
+    assert "delegate_task" not in [t["function"]["name"] for t in endpoint[2][0]["tools"]]
+    assert not doc.get("subagent_trajectories")
+
+
+@pytest.mark.parametrize("answer", ['{"answer":"wrong"}', "not JSON"])
+def test_native_invalid_structured_output(tmp_path, endpoint, answer):
+    endpoint[1].append({"role": "assistant", "content": answer})
+    doc = run(
+        tmp_path,
+        endpoint,
+        expect_error=True,
+        output_schema={
+            "type": "object",
+            "properties": {"answer": {"type": "integer"}},
+            "required": ["answer"],
+        },
+    )
+    assert atif.meta(doc)["stop_reason"] == "error"
+    assert atif.meta(atif.errors(doc)[0])["error_code"] == "output_invalid"
+    assert atif.output(doc) == (json.loads(answer) if answer.startswith("{") else answer)
+
+
+@pytest.mark.parametrize("delegated", [False, True])
+def test_native_compaction(tmp_path, endpoint, delegated):
+    for i in range(10):
+        path = tmp_path / f"file-{i}.txt"
+        path.write_text(
+            "\n".join(
+                f"Observation {i}-{j}: retain this useful evidence for the final answer."
+                for j in range(80)
+            )
+        )
+        endpoint[1].append(
+            {
+                "role": "assistant",
+                "content": f"Read file {i}",
+                "_prompt_tokens": 7000 if i >= 4 else 100,
+                "tool_calls": [
+                    {
+                        "id": f"read-{i}",
+                        "type": "function",
+                        "function": {
+                            "name": "read_file",
+                            "arguments": json.dumps({"path": str(path)}),
+                        },
+                    }
+                ],
+            }
+        )
+    if delegated:
+        endpoint[1].insert(
+            0,
+            {
+                "role": "assistant",
+                "content": "Delegate reads",
+                "tool_calls": [
+                    {
+                        "id": "compact-child",
+                        "type": "function",
+                        "function": {
+                            "name": "delegate_task",
+                            "arguments": json.dumps(
+                                {"tasks": [{"goal": "Read the fixture files and finish."}]}
+                            ),
+                        },
+                    }
+                ],
+            },
+        )
+    doc = run(
+        tmp_path,
+        endpoint,
+        agents={
+            "avp-hermes": {
+                "enabled_tools": ["read_file", "delegate_task"] if delegated else ["read_file"]
+            }
+        },
+        runtime_config={
+            "model": {"streaming": False, "context_length": 65536},
+            "compression": {
+                "enabled": True,
+                "threshold": 0.1,
+                "threshold_tokens": 6000,
+                "protect_first_n": 0,
+                "protect_last_n": 1,
+            },
+        },
+    )
+    summaries = [r for r in atif.responses(doc) if "COMPACTED:" in r.get("message", "")]
+    assert summaries, endpoint[2]
+    if delegated:
+        assert any(
+            "COMPACTED:" in r.get("message", "")
+            for r in atif.responses(doc["subagent_trajectories"][0])
+        )
+        assert not any("COMPACTED:" in s.get("message", "") for s in doc["steps"])
+    assert atif.output(doc) == "DONE"
+    assert all(r["metrics"]["prompt_tokens"] == 100 for r in summaries)
+    assert len(atif.responses(doc)) == len(endpoint[2])
+    assert doc["final_metrics"]["total_prompt_tokens"] == sum(
+        r["metrics"]["prompt_tokens"] for r in atif.responses(doc)
+    )
+    assert any(
+        "COMPACTED:" in json.dumps(r["messages"]) for r in endpoint[2] if not r.get("stream")
+    )

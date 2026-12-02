@@ -140,6 +140,12 @@ holds their call, subagent trajectories, totals, and error results for work
 still running at the end. It also checks the
 Commission and records it, with the Descriptor, in `extra.avp`.
 
+When one native tool call starts several subagents, pass a distinct
+`invocation_id` to Python's `subagent_started` (`invocationId` to TypeScript's
+`subagentStarted`) for each child. Use that ID in its subsequent step and stop
+reports. The original tool result references all those child trajectories.
+`system_prompt` (`systemPrompt`) records the child's effective system prompt.
+
 `avp.recorder` holds the Recorder, and `avp.trajectory` the ATIF models with
 their typed extras, `parse_trajectory`, `final_output`, and `Recording`. Both
 SDKs run the same cases in [`testdata/recorder/`](testdata/recorder/).

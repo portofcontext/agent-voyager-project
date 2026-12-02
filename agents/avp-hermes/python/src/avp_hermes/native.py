@@ -2,12 +2,14 @@
 
 import asyncio
 import importlib.util
+import json
 import os
 import subprocess
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator, ValidationError
 from pydantic import JsonValue
 
 from avp.agent_cli import TrajectorySink, main
@@ -15,12 +17,8 @@ from avp.descriptor import Tool
 from avp.recorder import Recorder
 from avp.utils.run_plan import plan_run
 from avp_hermes import commission as cm
-from avp_hermes import translate
 from avp_hermes.descriptor import RUNTIME_REVISION, describe
-
-
-class RecordingFailed(BaseException):
-    """Escape Hermes's fail-open observer dispatch when recording fails."""
+from avp_hermes.observe import Observer, RecordingFailed
 
 
 def native_tools(definitions: list[dict], owners: dict[str, str]) -> list[Tool]:
@@ -52,10 +50,7 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
     options = cm.profile(c, home)
     loop = asyncio.get_running_loop()
     runtime: Any = None
-    started = False
-    response_count = 0
-    refused = False
-    reported_results: set[str] = set()
+    observer = None
 
     def report(coroutine):
         try:
@@ -64,7 +59,7 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
             raise RecordingFailed(str(exc)) from exc
 
     def execute():
-        nonlocal runtime
+        nonlocal runtime, observer
         spec = importlib.util.find_spec("run_agent")
         if spec is None or spec.origin is None:
             raise RuntimeError("Install avp-hermes into the pinned Hermes source environment")
@@ -86,7 +81,12 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
         from tools.registry import registry  # ty: ignore[import-not-found]
         from tools.toolsets import TOOLSETS  # ty: ignore[import-not-found]
 
-        names = [t.name for t in declared.tools or [] if t.name not in plan.turned_off.tools]
+        names = [
+            t.name
+            for t in declared.tools or []
+            if t.name not in plan.turned_off.tools
+            and not (t.name == "delegate_task" and plan.turned_off.subagents)
+        ]
         try:
             discover_mcp_tools(allowed_mcp_names=[s.id for s in c.mcp_servers or []])
             statuses = {s["name"]: s for s in get_mcp_status()}
@@ -108,7 +108,7 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
             runtime = AIAgent(
                 **options, enabled_toolsets=["avp", *(s.id for s in c.mcp_servers or [])]
             )
-            if runtime.api_mode != "chat_completions":
+            if runtime.api_mode != options["api_mode"]:
                 raise RuntimeError("This Hermes model requires an unsupported API mode")
             offered = native_tools(runtime.tools, owners)
             expected = set(names) | set(owners)
@@ -119,77 +119,12 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
                 update={"agent": plan.agent.model_copy(update={"tool_definitions": None})}
             )
 
-            def request(request, **kwargs):
-                if request.get("model") != c.model.id:
-                    raise RecordingFailed("Hermes attempted a different model")
-                if c.system_prompt is not None:
-                    request = {
-                        **request,
-                        "messages": [
-                            {"role": "system", "content": c.system_prompt},
-                            *(
-                                m
-                                for m in request["messages"]
-                                if m["role"] not in ("system", "developer")
-                            ),
-                        ],
-                    }
-                return {"request": request}
-
-            def history(messages):
-                for message in messages:
-                    call_id = message.get("tool_call_id")
-                    if message.get("role") == "tool" and call_id not in reported_results:
-                        report(rec.result(call_id, translate.content(message.get("content", ""))))
-                        reported_results.add(call_id)
-
-            def before(system_prompt, conversation_history, **kwargs):
-                nonlocal started
-                if not started:
-                    report(
-                        rec.start(
-                            actual_plan.connected(offered), plan.prompt, system_prompt=system_prompt
-                        )
-                    )
-                    started = True
-                history(conversation_history)
-
-            def response(assistant_message, usage, finish_reason, response_model=None, **kwargs):
-                nonlocal response_count, refused
-                try:
-                    parts = translate.parts(assistant_message)
-                    tokens = translate.usage(usage)
-                except Exception as exc:
-                    raise RecordingFailed(str(exc)) from exc
-                report(
-                    rec.step(
-                        parts,
-                        usage=tokens,
-                        model_name=response_model or c.model.id,
-                        finish_reasons=[finish_reason] if finish_reason else None,
-                    )
-                )
-                response_count += 1
-                refused |= finish_reason == "content_filter" or bool(
-                    getattr(assistant_message, "refusal", None)
-                )
-
-            def result(tool_call_id, result, status=None, **kwargs):
-                report(
-                    rec.result(tool_call_id, translate.content(result), is_error=status == "error")
-                )
-                reported_results.add(tool_call_id)
-
+            observer = Observer(rec, report, c, actual_plan, offered, owners, runtime)
             context = PluginContext(PluginManifest(name="avp-recorder"), get_plugin_manager())
-            handles = [
-                context.register_middleware("llm_request", request),
-                context.register_hook("pre_api_request", before),
-                context.register_hook("post_api_request", response),
-                context.register_hook("post_tool_call", result),
-            ]
+            handles = observer.register(context)
             try:
                 outcome = runtime.run_conversation(plan.prompt)
-                history(outcome.get("messages", []))
+                observer.history(outcome.get("messages", []))
                 return outcome
             finally:
                 for handle in handles:
@@ -204,10 +139,22 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
         result = await asyncio.shield(task)
         if result is None:
             return
+        output = result.get("final_response")
+        if c.output_schema is not None and isinstance(output, str):
+            # Preserve malformed JSON for the schema check and final trajectory.
+            with suppress(ValueError):
+                output = json.loads(output)
         if result.get("interrupted"):
-            await rec.stop("interrupted", result.get("final_response"))
-        elif result.get("completed") and response_count:
-            await rec.stop("refused" if refused else "converged", result.get("final_response"))
+            await rec.stop("interrupted", output)
+        elif result.get("completed") and observer and observer.response_count:
+            reason = "refused" if observer.refused else "converged"
+            if c.output_schema is not None and reason == "converged":
+                try:
+                    Draft202012Validator(c.output_schema).validate(output)
+                except ValidationError as exc:
+                    await rec.error("output_invalid", str(exc))
+                    reason = "error"
+            await rec.stop(reason, output)
         else:
             await rec.error(
                 "agent_crash", result.get("error") or "Hermes stopped without completing"

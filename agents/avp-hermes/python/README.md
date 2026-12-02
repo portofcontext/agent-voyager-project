@@ -44,11 +44,31 @@ servers connect through Hermes before the first model call; their actual tool
 names, schemas, and ownership are recorded. Skills and support files go into
 the private profile and load through `skill_view`.
 
-OpenAI and OpenRouter use the native Chat Completions client, with the
+Anthropic uses the native Messages client. OpenAI and OpenRouter use the native
+Chat Completions client, with the
 Commission's model, endpoint, and environment credential or proxy stand-in.
 An explicit system prompt, including an empty string, replaces the native
 prompt through Hermes's request middleware. Otherwise the Recorder captures
 the assembled native prompt before the first request.
+
+`output_schema` configures the native request's JSON schema format, using
+`response_format` for Chat Completions and `output_config` for Anthropic.
+The adapter parses the final answer and validates it with JSON Schema Draft
+2020-12. Malformed JSON and schema mismatches retain the returned output and
+end with `output_invalid`. The provider must support the requested schema.
+
+Hermes's `delegate_task` can launch parallel children. The adapter records
+each child's prompt, effective tools, responses, results, and stop reason in
+its own trajectory, referenced by the original delegation call. Children
+inherit the selected model and native tool restrictions. `enabled_subagents`
+controls the built-in `hermes` subagent; disabling it also hides delegation.
+The native inline mode joins children before returning their tool result.
+
+Native context compaction stays enabled. Its auxiliary model uses the
+Commission's model and credentials. Auxiliary lifecycle hooks record summary
+responses and their usage; session rotation preserves child ownership.
+The trajectory retains the earlier responses even when Hermes removes them
+from the model's active context.
 
 Each `post_api_request` is one recorded model response. The adapter preserves
 native tool-call IDs, text, reasoning, and per-response usage. Hermes's
@@ -63,10 +83,11 @@ Hermes profile, and project plugin and context-file discovery are disabled.
 
 ## Limits
 
-- Structured final output is refused before starting the runtime. Models that
-  Hermes switches to a different API mode also stop before inference.
-- Delegation, browser tools, vision, persistent memory, background review,
-  and compaction are not enabled by this adapter.
+- Models that Hermes switches to a different API mode stop before inference.
+- Browser tools, vision, persistent memory, and background review are not
+  enabled by this adapter.
+- Compaction summary text follows Hermes's sanitized auxiliary observer
+  payload, including its native text-length limits. Usage is recorded separately.
 - The native tool catalog is captured from the pinned runtime. The active
   session's schemas are recorded separately. Run `scripts/capture_tools.py`
   with the Hermes environment when updating the runtime.
@@ -93,3 +114,7 @@ For a real-model check, supply a Commission with an environment credential,
 a supported model such as `openai/gpt-4.1-mini`, and a prompt that reads a
 fixture file. Run the command above from that fixture's directory and inspect
 the saved trajectory for the tool result, final response, and usage.
+With an AVP CLI development image installed, a model credential of
+`{"proxy":"anthropic"}` uses the CLI's `anthropic` vault entry. A live check
+can ask `delegate_task` to send two children to read the fixture and return a
+schema-constrained result; verify the child references and combined usage.

@@ -22,7 +22,11 @@
 ### Added
 
 - A Hermes Agent adapter configures the native runtime and records model
-  responses, tool results, and usage as ATIF trajectories.
+  responses, tool results, parallel delegated tasks, compaction, and usage as
+  ATIF trajectories. Anthropic, OpenAI, and OpenRouter use native clients;
+  schema-constrained final answers are validated before success.
+- Both SDK Recorders support multiple subagent invocations from one tool
+  call, including child system prompts, failure references, and combined usage.
 
 - Trajectories record the configuration the runtime used in ATIF fields and
   typed `extra.avp` objects. Referenced skill directories and image files are

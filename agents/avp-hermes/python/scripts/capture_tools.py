@@ -18,7 +18,7 @@ def main() -> None:
         from tools.schemas import get_tool_definitions  # ty: ignore[import-not-found]
 
         definitions = get_tool_definitions(
-            enabled_toolsets=["terminal", "file", "todo", "skills"], quiet_mode=True
+            enabled_toolsets=["terminal", "file", "todo", "skills", "delegation"], quiet_mode=True
         )
         tools = [
             {
