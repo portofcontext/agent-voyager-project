@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Hermes profiles keep model and MCP environment credentials as references,
+  resolving their values only in the runtime.
+
 - Pydantic AI preserves reported zero token usage and cost, while responses
   with missing usage remain unknown.
 

@@ -135,7 +135,13 @@ def test_profile_resolves_secrets_and_writes_skills(tmp_path, monkeypatch):
                         "X-Key": {"env": "TEST_TOKEN"},
                         "Authorization": {"proxy": "managed"},
                     },
-                }
+                },
+                {
+                    "id": "stdio",
+                    "type": "stdio",
+                    "command": ["fixture"],
+                    "env": {"TOKEN": {"env": "TEST_TOKEN"}},
+                },
             ],
             "skills": [
                 {
@@ -150,10 +156,28 @@ def test_profile_resolves_secrets_and_writes_skills(tmp_path, monkeypatch):
     )
     kwargs = cm.profile(c, tmp_path)
     config = json.loads((tmp_path / "config.yaml").read_text())
-    assert config["mcp_servers"]["mcp"]["headers"] == {"X-Key": "fixture-secret"}
+    assert config["mcp_servers"]["mcp"]["headers"] == {"X-Key": "${env:TEST_TOKEN}"}
+    assert config["mcp_servers"]["stdio"]["env"] == {"TOKEN": "${env:TEST_TOKEN}"}
+    assert "fixture-secret" not in (tmp_path / "config.yaml").read_text()
     assert kwargs["api_key"] == "avp-proxy-stand-in"
     assert cm.referenced_environment(c) == {"TEST_TOKEN"}
     assert (tmp_path / "skills/demo/sub/data.txt").read_text() == "support"
+
+
+@pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic"])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_model_credentials_are_not_written_to_profile(tmp_path, monkeypatch, provider, explicit):
+    name = "MODEL_FIXTURE_KEY" if explicit else f"{provider.upper()}_API_KEY"
+    monkeypatch.setenv(name, "model-fixture-secret")
+    model = {"provider": provider, "id": "test"}
+    if explicit:
+        model["credential"] = {"env": name}
+    c = Commission.model_validate({**C, "model": model})
+    options = cm.profile(c, tmp_path)
+    saved = (tmp_path / "config.yaml").read_text()
+    assert "model-fixture-secret" not in saved
+    assert json.loads(saved)["auxiliary"]["compression"]["api_key"] == "${env:" + name + "}"
+    assert options["api_key"] == "model-fixture-secret"
 
 
 def test_missing_model_credential_is_refused(tmp_path, monkeypatch):

@@ -22,6 +22,7 @@ PYTHON = os.environ.get("AVP_HERMES_TEST_PYTHON", sys.executable)
 def endpoint():
     requests = []
     responses = []
+    credentials = []
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, format: str, *args):
@@ -33,6 +34,7 @@ def endpoint():
             self.wfile.write(b'{"data":[]}')
 
         def do_POST(self):
+            credentials.append(self.headers.get("x-api-key") or self.headers.get("Authorization"))
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if self.path.endswith("/messages"):
                 requests.append(body)
@@ -173,14 +175,14 @@ def endpoint():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
-    yield f"http://127.0.0.1:{server.server_port}/v1", responses, requests
+    yield f"http://127.0.0.1:{server.server_port}/v1", responses, requests, credentials
     server.shutdown()
     server.server_close()
     worker.join()
 
 
 def run(tmp_path, endpoint, *, runtime_config=None, expect_error=False, **fields):
-    url, _, _ = endpoint
+    url = endpoint[0]
     c = {
         "avp_version": "0.1",
         "run_id": "hermes-native",
@@ -303,7 +305,8 @@ def test_native_tool_round_trip(tmp_path, endpoint):
     assert [t["function"]["name"] for t in endpoint[2][0]["tools"]] == ["read_file"]
 
 
-def test_native_mcp(tmp_path, endpoint):
+def test_native_mcp(tmp_path, endpoint, monkeypatch):
+    monkeypatch.setenv("MCP_SOURCE_TOKEN", "mcp-fixture-secret")
     fixture = Path(__file__).resolve().parents[4] / "testing/mcp/avp_test_mcp.py"
     endpoint[1].append(
         {
@@ -325,7 +328,19 @@ def test_native_mcp(tmp_path, endpoint):
         tmp_path,
         endpoint,
         agents={"avp-hermes": {"enabled_tools": []}},
-        mcp_servers=[{"id": "fixture", "type": "stdio", "command": [PYTHON, str(fixture)]}],
+        mcp_servers=[
+            {
+                "id": "fixture",
+                "type": "stdio",
+                "command": [
+                    PYTHON,
+                    "-c",
+                    "import os, runpy; assert os.environ['MCP_TOKEN'] == 'mcp-fixture-secret'; "
+                    f"runpy.run_path({str(fixture)!r}, run_name='__main__')",
+                ],
+                "env": {"MCP_TOKEN": {"env": "MCP_SOURCE_TOKEN"}},
+            }
+        ],
     )
     assert atif.mcp_server(doc, atif.calls(doc)[0]) == "fixture"
     assert "from Hermes" in atif.results(doc)[0]["content"]
@@ -591,7 +606,8 @@ def test_native_invalid_structured_output(tmp_path, endpoint, answer):
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
 @pytest.mark.parametrize("delegated", [False, True])
-def test_native_compaction(tmp_path, endpoint, provider, delegated):
+def test_native_compaction(tmp_path, endpoint, provider, delegated, monkeypatch):
+    monkeypatch.setenv("COMPACTION_FIXTURE_KEY", "compaction-fixture-secret")
     for i in range(10):
         path = tmp_path / f"file-{i}.txt"
         path.write_text(
@@ -649,7 +665,7 @@ def test_native_compaction(tmp_path, endpoint, provider, delegated):
             "provider": provider,
             "id": "claude-haiku-4-5" if provider == "anthropic" else "test-model",
             "base_url": endpoint[0],
-            "credential": {"proxy": "test"},
+            "credential": {"env": "COMPACTION_FIXTURE_KEY"},
         },
         runtime_config={
             "model": {"streaming": False, "context_length": 65536},
@@ -664,6 +680,11 @@ def test_native_compaction(tmp_path, endpoint, provider, delegated):
     )
     summaries = [r for r in atif.responses(doc) if "COMPACTED:" in r.get("message", "")]
     assert summaries, endpoint[2]
+    expected = "compaction-fixture-secret"
+    assert endpoint[3] == [expected if provider == "anthropic" else f"Bearer {expected}"] * len(
+        endpoint[2]
+    )
+    assert expected not in (tmp_path / "hermes-home/config.yaml").read_text()
     if provider == "anthropic":
         assert all(r["message"].endswith("SUMMARY_END") for r in summaries)
         assert all(r["metrics"]["cached_tokens"] == 20 for r in summaries)
