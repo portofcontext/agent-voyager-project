@@ -21,6 +21,9 @@
 
 ### Added
 
+- Document the response-recording blocker for the proposed
+  [Antigravity CLI migration](docs/adapters/antigravity-migration.md).
+
 - Trajectories record the configuration the runtime used in ATIF fields and
   typed `extra.avp` objects. Referenced skill directories and image files are
   saved beside the trajectory, preserving text and binary files byte for byte.
