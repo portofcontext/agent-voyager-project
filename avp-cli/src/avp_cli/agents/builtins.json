@@ -20,6 +20,10 @@
       "version": "0.1.4",
       "image": "ghcr.io/portofcontext/avp-gemini-cli:0.1.4@sha256:d84651187663e2e8c5bcd19e5d8910b6bb9834ef2c7a75f058d9058ba0968039"
     },
+    "hermes": {
+      "agent_name": "avp-hermes",
+      "version": "0.0.1"
+    },
     "openai-agents": {
       "agent_name": "avp-openai-agents",
       "version": "0.0.6",

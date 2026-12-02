@@ -13,7 +13,8 @@ Install this adapter into that runtime's environment. `ping` and `describe`
 work in an SDK-only environment; `run` also requires the pinned Hermes source.
 The worker verifies its Git revision before importing the runtime; the source
 checkout must not contain a `.env` file.
-The adapter is not yet a released CLI built-in image.
+Install the released image with `avp agent install hermes`. It includes the
+pinned native source and released adapter and SDK packages.
 
 From the AVP repository root, prepare a separate native test environment:
 

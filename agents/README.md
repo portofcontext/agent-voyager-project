@@ -24,7 +24,8 @@ contain compiled code and a version-range dependency, without workspace paths.
 ## Hermes
 
 The [Hermes adapter](avp-hermes/python/README.md) runs inside an official Hermes
-source installation. Its runtime is distributed separately from the adapter.
+source installation. `avp agent install hermes` installs the built-in image
+with that runtime, adapter, and SDK pinned together.
 
 ## Built-in agents
 

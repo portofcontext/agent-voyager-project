@@ -21,7 +21,7 @@ npm install https://github.com/portofcontext/agent-voyager-project/releases/down
 CLI:
 
 ```sh
-uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.1/avp_cli-0.8.1-py3-none-any.whl
+uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.2/avp_cli-0.8.2-py3-none-any.whl
 avp --help
 ```
 
@@ -66,6 +66,10 @@ Each release target creates and pushes an annotated tag using the package
 version. Existing tags are never overwritten. Bump the version for another
 release. Tags are `sdk-python-v<version>`, `sdk-typescript-v<version>`,
 `agent-<name>-v<version>`, and `cli-v<version>`.
+
+To retry publication of an existing tag, run
+`gh workflow run release.yml --ref main -f tag=<tag>`. It checks out that tag,
+runs the same validation, and refuses to overwrite an existing release.
 
 ### Built-in agent images
 
