@@ -21,6 +21,9 @@
 
 ### Added
 
+- A Hermes Agent adapter configures the native runtime and records model
+  responses, tool results, and usage as ATIF trajectories.
+
 - Trajectories record the configuration the runtime used in ATIF fields and
   typed `extra.avp` objects. Referenced skill directories and image files are
   saved beside the trajectory, preserving text and binary files byte for byte.

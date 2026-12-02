@@ -3,7 +3,7 @@ SHELL := /usr/bin/env bash
 UV := uv
 .DEFAULT_GOAL := help
 
-PYTHON_PROJECTS := avp-sdk/python avp-cli agents/avp-codex/python agents/avp-pydantic-ai/python agents/avp-claude-agent-sdk/python agents/avp-openai-agents/python agents/avp-deep-agents/python
+PYTHON_PROJECTS := avp-sdk/python avp-cli agents/avp-codex/python agents/avp-pydantic-ai/python agents/avp-claude-agent-sdk/python agents/avp-openai-agents/python agents/avp-deep-agents/python agents/avp-hermes/python
 PI_DIR := agents/avp-pi/typescript
 GEMINI_CLI_DIR := agents/avp-gemini-cli/typescript
 OPENCODE_DIR := agents/avp-opencode/typescript
@@ -160,6 +160,10 @@ openai-agents-check:
 	@cd agents/avp-openai-agents/python && $(UV) run ruff check .
 	@cd agents/avp-openai-agents/python && $(UV) run ty check
 	@cd agents/avp-openai-agents/python && $(UV) run pytest -q
+
+.PHONY: hermes-check
+hermes-check:
+	@$(MAKE) check-agent NAME=avp-hermes
 
 .PHONY: deep-agents-check
 deep-agents-check:
