@@ -42,8 +42,10 @@
 
 ### Added
 
-- Document the response-recording blocker for the proposed
-  [Antigravity CLI migration](docs/adapters/antigravity-migration.md).
+- Replace the Gemini CLI source adapter with a draft native Antigravity CLI
+  adapter, including ATIF recording, MCP, skills, structured output, and native
+  integration checks. The old built-in image is removed; the Antigravity image
+  awaits adapter publication. See the [review notes](docs/adapters/antigravity-migration.md).
 - A Hermes Agent adapter configures the native runtime and records model
   responses, tool results, parallel delegated tasks, compaction, and usage as
   ATIF trajectories. Anthropic, OpenAI, and OpenRouter use native clients;

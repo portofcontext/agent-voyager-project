@@ -1,68 +1,65 @@
-# Gemini CLI to Antigravity CLI migration
+# Antigravity CLI replacement review
 
-Status: blocked, draft implementation follow-up. The Gemini CLI adapter stays
-available until Antigravity can produce the response data required by the
-[Trajectory rules](../../spec/v0.1/trajectory.md#4-rules-for-agents).
+This draft replaces the Gemini CLI source adapter with a Python adapter over
+native Antigravity CLI 1.5.22. It includes runtime configuration, ATIF recording,
+unit and native integration tests, build and release registration, and removal
+of the old npm workspace and built-in Gemini image entry. The new image is a
+release follow-up, so this branch is not ready for a CLI release.
 
-## Interfaces inspected
+The [adapter README](../../agents/avp-antigravity-cli/python/README.md) contains
+setup, supported behavior, and current limits.
 
-On 2026-12-02, the official installer served Antigravity CLI **1.5.22**.
-Its macOS arm64 payload was downloaded and verified against the installer's
-SHA-512 manifest before inspecting `--help`. It offers `--output-format
-stream-json`, `--settings`, `--json-schema`, and a log-file override. It does
-not advertise an export of complete model responses.
+## Native integration
 
-The [headless CLI documentation](https://antigravity.google/docs/cli/headless/)
-describes `init`, `step_update`, and `result` events. A tool step contains its
-name, parameters, and output or error. The documented event does not identify
-the model response that requested it. Usage can appear on execution steps,
-including checkpoints, while the final result contains aggregate usage.
+The adapter launches the CLI in [headless mode](https://antigravity.google/docs/cli/headless/)
+with a private profile and [lifecycle hooks](https://antigravity.google/docs/hooks/).
+It combines `transcript_full.jsonl` planner records, stream usage and duration
+updates, and hook call IDs. Native test fixtures verify that multiple calls
+from one planner response remain one ATIF response. There is no established
+ATIF-format blocker; the open questions are about native interface guarantees.
 
-The official Python SDK **0.1.24**, at
-[`97c5c53d0741c601ea8c2401497cad3b5ee8dc98`](https://github.com/google-antigravity/antigravity-sdk-python/tree/97c5c53d0741c601ea8c2401497cad3b5ee8dc98),
-was also inspected. Its [changelog](https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/google/antigravity/CHANGELOG.md)
-explains why step usage was deprecated: a model invocation can produce several
-execution steps. Its
-[local harness protocol](https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/google/antigravity/proto/localharness.proto)
-separates `StepUpdate` from cumulative `UsageUpdate` events. Those events have
-trajectory identity but no shared model-response identity. The SDK's tools
-can have call IDs; that alone does not associate them with a model response.
+MCP discovery runs a separate native session whose pre-invocation hook stops it
+before any model request. The real session reconnects and checks the discovered
+schemas. The adapter records the schemas actually offered to the model,
+including the added `toolSummary` field. Structured output is taken from the
+native result envelope after the `finish` tool completes and validated against
+the Commission's schema.
 
-These interfaces do not establish a reliable response grouping for AVP.
-Inferring one response per tool step would overcount responses and misattribute
-usage. Assigning a turn's aggregate usage to its final text step would lose
-per-response data. Event arrival order is not a documented response boundary.
-This is a limitation of the interfaces inspected, not a claim about every
-internal Antigravity interface.
+## Feedback requested from the Antigravity team
 
-## Required integration evidence
+1. **Stable response events.** Is the full JSONL transcript a supported public
+   interface? Can stream events expose the grouped response, native call IDs,
+   per-response usage, and raw tool results directly, including interrupted
+   responses, compaction, and child conversations?
+2. **Effective configuration.** Can we read the assembled system prompt and
+   effective tool schemas, and replace the system prompt exactly? Can an
+   invocation disable workspace customization discovery without modifying the
+   workspace? The draft refuses explicit system-prompt replacement.
+3. **Tool exclusion.** Native 1.5.22 still offers `manage_task` with an empty
+   custom-agent tool list. Permission denial blocks execution but does not hide
+   its schema. What is the supported way to exclude it? The adapter currently
+   refuses Commissions that turn it off.
+4. **MCP fidelity and discovery.** Can hooks expose the original MCP result,
+   including `structuredContent`, content blocks, and `isError`, plus the final
+   wrapped tool schema? Is there a supported connection/catalog API that avoids
+   a separate discovery session and reading the native MCP cache?
+5. **Distribution.** What pinned download and container redistribution process
+   should an external adapter use for the native CLI? The draft downloads
+   official archives with recorded checksums; it does not vendor the binary.
 
-Before replacing Gemini, demonstrate a native export or observer API that:
+These questions are based on tests against the pinned runtime, not claims that
+Antigravity lacks the features altogether. Delegation, browser tools, memory,
+and compaction need additional integration work before this adapter can offer
+those capabilities.
 
-- Identifies each completed main model response, with all its text, reasoning,
-  and tool calls grouped together.
-- Associates that response's usage with it, retaining absent values as unknown.
-- Correlates tool results and child-agent invocations with their originating
-  calls, including parallel calls, errors, and cancellation.
-- Exposes the effective tool catalog and Commission configuration before the
-  first model call, or allows a run to refuse unsupported settings.
+## Before merge and release
 
-A local scripted provider test should emit a response containing two tool
-calls, then a final text response. Verify that it produces two ATIF agent
-steps, two matched results, and the exact input/output token totals. Include
-a checkpoint and a delegated call to establish their accounting boundaries.
+Complete live Google validation, HTTP MCP/authentication and sandbox checks,
+and native interruption/compaction coverage. Resolve the interface and
+configuration gaps above or agree on the supported subset explicitly.
 
-No Antigravity real-model check was performed: a conforming recorder has not
-been established, and this environment has no Gemini API credential.
-
-## Replacement scope once unblocked
-
-Implement the adapter over the pinned `agy` runtime, configure it from the SDK
-run plan, and add translation and native subprocess tests. Replace
-`agents/avp-gemini-cli`, its npm workspace, Make targets, adapter trace checks,
-and documentation together. Update release automation and the built-in
-catalog only when the replacement package and image have been released, as
-required by the [release guide](../releases/README.md).
-
-Keep the migration in its own PR. There is no wire-contract change proposed,
-and no compatibility alias is needed for v0.1.
+Then follow the [release guide](../releases/README.md): publish the adapter
+against the already-released Python SDK, add a built-in Dockerfile that installs
+those released packages and the pinned runtime, publish amd64/arm64 images,
+and pin their digests in the CLI catalog. Only then release the CLI replacement.
+No unreleased package is referenced by a CLI Dockerfile in this draft.

@@ -14,12 +14,17 @@ TypeScript uses the root npm workspaces and lockfile. From the repository root:
 ```sh
 npm ci --ignore-scripts
 make pi-check
-make gemini-cli-check
 make opencode-check
 ```
 
 The make targets build the SDK before the adapter. Published npm packages
 contain compiled code and a version-range dependency, without workspace paths.
+
+## Antigravity CLI
+
+The [Antigravity CLI adapter](avp-antigravity-cli/python/README.md) replaces the
+Gemini CLI source adapter. Its [review notes](../docs/adapters/antigravity-migration.md)
+cover native interfaces and the remaining release work.
 
 ## Hermes
 

@@ -1,0 +1,46 @@
+{
+  "summary": {
+    "description": "Brief 2-5 word noun phrase describing the specific task. Capitalize like a sentence. Some examples: 'Directory analysis', 'Web search', 'Git status check', 'Test execution', 'Code search'.",
+    "type": "string"
+  },
+  "tools": [
+    {
+      "name": "list_resources",
+      "description": "Lists the available resources from an MCP server.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ServerName": {
+            "description": "Name of the server to list available resources from.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ServerName"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "read_resource",
+      "description": "Retrieves a specified resource's contents.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ServerName": {
+            "description": "Name of the server to read the resource from.",
+            "type": "string"
+          },
+          "Uri": {
+            "description": "Unique identifier for the resource.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ]
+}

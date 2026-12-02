@@ -95,7 +95,7 @@ available; `make test-docker` requires one. On macOS, set `TMPDIR` to a director
 shared with the container engine.
 
 For one Python adapter, use `make check-agent NAME=avp-<sdk>`.
-TypeScript adapters have `pi-check`, `gemini-cli-check`, and `opencode-check`.
+TypeScript adapters have `pi-check` and `opencode-check`.
 After wire changes, run `make schemas bindings` and review the generated diff.
 
 Test where a change can fail:

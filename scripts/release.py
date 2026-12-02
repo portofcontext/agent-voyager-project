@@ -16,7 +16,7 @@ PACKAGES = {
     "agent-claude-code": "agents/avp-claude-agent-sdk/python",
     "agent-codex": "agents/avp-codex/python",
     "agent-deep-agents": "agents/avp-deep-agents/python",
-    "agent-gemini-cli": "agents/avp-gemini-cli/typescript",
+    "agent-antigravity-cli": "agents/avp-antigravity-cli/python",
     "agent-hermes": "agents/avp-hermes/python",
     "agent-openai-agents": "agents/avp-openai-agents/python",
     "agent-opencode": "agents/avp-opencode/typescript",

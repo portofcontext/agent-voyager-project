@@ -99,6 +99,24 @@ jobs:
           AVP_HERMES_TEST_PYTHON: /tmp/avp-hermes-runtime/.venv/bin/python
         run: uv run --project agents/avp-hermes/python pytest -q agents/avp-hermes/python/tests/test_native.py
 
+  antigravity-native:
+    name: Antigravity native integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Install and verify the pinned native CLI
+        run: python agents/avp-antigravity-cli/python/install-runtime.py /tmp/avp-antigravity-runtime
+      - name: Exercise native responses, tools, MCP, skills, and structured output
+        env:
+          AVP_TEST_ANTIGRAVITY: "1"
+          AVP_ANTIGRAVITY_CLI: /tmp/avp-antigravity-runtime/antigravity
+        run: uv run --locked --project agents/avp-antigravity-cli/python pytest -q agents/avp-antigravity-cli/python/tests/test_native.py
+
   atif-ecosystem:
     name: Upstream ATIF consumers
     runs-on: ubuntu-latest
