@@ -3,9 +3,8 @@ SHELL := /usr/bin/env bash
 UV := uv
 .DEFAULT_GOAL := help
 
-PYTHON_PROJECTS := avp-sdk/python avp-cli agents/avp-codex/python agents/avp-pydantic-ai/python agents/avp-claude-agent-sdk/python agents/avp-openai-agents/python agents/avp-deep-agents/python agents/avp-hermes/python
+PYTHON_PROJECTS := avp-sdk/python avp-cli agents/avp-codex/python agents/avp-pydantic-ai/python agents/avp-claude-agent-sdk/python agents/avp-openai-agents/python agents/avp-deep-agents/python agents/avp-hermes/python agents/avp-antigravity-cli/python
 PI_DIR := agents/avp-pi/typescript
-GEMINI_CLI_DIR := agents/avp-gemini-cli/typescript
 OPENCODE_DIR := agents/avp-opencode/typescript
 
 .PHONY: help
@@ -86,15 +85,9 @@ pi-check: pi-build
 	@npm --prefix $(PI_DIR) run typecheck
 	@npm --prefix $(PI_DIR) test
 
-.PHONY: gemini-cli-build gemini-cli-check
-gemini-cli-build: sdk-typescript-install
-	cd avp-sdk/typescript && npm run build
-	@npm --prefix $(GEMINI_CLI_DIR) run build
-
-gemini-cli-check: gemini-cli-build
-	@npm --prefix $(GEMINI_CLI_DIR) run format:check
-	@npm --prefix $(GEMINI_CLI_DIR) run typecheck
-	@npm --prefix $(GEMINI_CLI_DIR) test
+.PHONY: antigravity-cli-check
+antigravity-cli-check:
+	@$(MAKE) check-agent NAME=avp-antigravity-cli
 
 .PHONY: opencode-build opencode-check
 opencode-build: sdk-typescript-install

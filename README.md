@@ -111,7 +111,7 @@ avp agent install codex
 | OpenAI Agents SDK | `openai-agents` | [avp-openai-agents](agents/avp-openai-agents/python/) |
 | Codex | `codex` | [avp-codex](agents/avp-codex/python/) |
 | Pi | `pi` | [avp-pi](agents/avp-pi/typescript/) |
-| Gemini CLI | `gemini-cli` | [avp-gemini-cli](agents/avp-gemini-cli/typescript/) |
+| Antigravity CLI | Local adapter; image pending | [avp-antigravity-cli](agents/avp-antigravity-cli/python/) |
 | LangChain Deep Agents | `deep-agents` | [avp-deep-agents](agents/avp-deep-agents/python/) |
 | Pydantic AI | `pydantic-ai` | [avp-pydantic-ai](agents/avp-pydantic-ai/python/) |
 | OpenCode | `opencode` | [avp-opencode](agents/avp-opencode/typescript/) |

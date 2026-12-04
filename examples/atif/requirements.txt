@@ -1,0 +1,5 @@
+harbor @ git+https://github.com/harbor-framework/harbor.git@9c7a39b991d7e2205019f6be0598cbd22d84bfc3
+httpx
+# FastAPI 0.165.1's viewer telemetry uses positional get_logger arguments,
+# which opentelemetry-api 1.46.0 no longer accepts.
+opentelemetry-api==1.45.3

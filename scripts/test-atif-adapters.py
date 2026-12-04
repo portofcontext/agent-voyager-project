@@ -20,7 +20,7 @@ TARGETS = (
     "deep-agents-check",
     "hermes-check",
     "pi-check",
-    "gemini-cli-check",
+    "antigravity-cli-check",
     "opencode-check",
 )
 AGENTS = {
@@ -31,7 +31,7 @@ AGENTS = {
     "avp-deep-agents",
     "avp-hermes",
     "avp-pi",
-    "avp-gemini-cli",
+    "avp-antigravity-cli",
     "avp-opencode",
 }
 SCHEMA = Draft202012Validator(json.loads((ROOT / "avp-sdk/testdata/atif/schema.json").read_text()))

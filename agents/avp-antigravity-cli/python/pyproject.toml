@@ -1,0 +1,32 @@
+[project]
+name = "avp-antigravity-cli"
+version = "0.0.1"
+description = "AVP adapter over the native Antigravity CLI."
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+dependencies = ["agent-voyager-project>=0.1.0b4", "jsonschema>=4.26,<5"]
+
+[project.scripts]
+avp-antigravity-cli = "avp_antigravity_cli.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "ty>=0.0.95", "mcp>=1.28,<2"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "avp_antigravity_cli"
+
+[tool.ty.environment]
+extra-paths = ["../../../testing/atif"]
+python-version = "3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["../../../testing/atif"]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+agent-voyager-project = { path = "../../../avp-sdk/python", editable = true }

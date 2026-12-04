@@ -19,6 +19,20 @@
 
 ### Fixed
 
+- Harbor consumer checks and the ATIF example share a dependency file that
+  pins OpenTelemetry API to the version compatible with the viewer's FastAPI
+  telemetry calls.
+
+- Antigravity selects commissioned model IDs through a private custom-model
+  alias, avoiding native thinking-preset aliases that refused real Gemini
+  models. Live Gemini 3.8 Flash validation through a Vertex AI credential
+  proxy covers file reads, MCP tools, structured output, and recorded usage.
+
+- Antigravity records the native platform-specific command description, pins
+  GitHub Release 1.5.24 with checksum verification, and loads commissioned
+  hooks and MCP servers explicitly with ambient inheritance disabled. Native
+  CI covers Linux and macOS.
+
 - Hermes isolates MCP server toolsets from built-in names, preserves complete
   compaction responses, and saves original MCP structured results and images.
   Its captured tool catalog includes Nous Research's MIT attribution.
@@ -42,6 +56,10 @@
 
 ### Added
 
+- Replace the Gemini CLI source adapter with a native Antigravity CLI
+  adapter, including ATIF recording, MCP, skills, structured output, and native
+  integration checks. The old built-in image is removed; the Antigravity image
+  awaits adapter publication. See the [review notes](docs/adapters/antigravity-migration.md).
 - A Hermes Agent adapter configures the native runtime and records model
   responses, tool results, parallel delegated tasks, compaction, and usage as
   ATIF trajectories. Anthropic, OpenAI, and OpenRouter use native clients;
