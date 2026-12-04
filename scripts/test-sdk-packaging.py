@@ -157,6 +157,7 @@ assert Usage(prompt_tokens=1, completion_tokens=2).completion_tokens == 2
             self.assert_tar_data(archive, "dist/utils/data")
             consumer = Path(out) / "consumer"
             consumer.mkdir()
+            (consumer / "package.json").write_text('{"private":true}')
             # A published package resolves its dependencies from the registry.
             # Use an empty cache so a developer's cached metadata cannot hide
             # failures on a fresh CI runner.

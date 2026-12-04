@@ -306,7 +306,7 @@ def http_mcp():
     calls = []
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def log_message(self, *args):
+        def log_message(self, format: str, *args):
             pass
 
         def do_GET(self):
