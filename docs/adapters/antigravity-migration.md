@@ -52,9 +52,14 @@ structured output, and token totals against the provider responses. It also
 exposed a native model-preset alias collision; the adapter now uses a private
 custom-model selector to preserve the commissioned API model ID.
 
-Direct Gemini API-key authentication, HTTP MCP/authentication, sandbox
-conformance, and interrupted runs still require validation before release. Delegation, browser/vision,
-persistent memory, and compaction remain outside the validated subset.
+Direct Gemini API-key validation also passed with a temporary restricted key,
+revoked after the run. Native tests cover HTTP MCP authentication, rejected
+credentials, and cancellation during a tool call. Sandbox checks exposed an
+empty-argument transcript omission, now normalized to an empty object.
+The `prompts-first` conformance case remains unsupported because exact system
+prompt replacement is unavailable. Delegation, browser/vision, persistent
+memory, compaction, and recovery of interrupted model streams remain outside
+the validated subset.
 
 Follow the [release guide](../releases/README.md): publish the adapter after
 validation, settle deployment image distribution, and then release the CLI

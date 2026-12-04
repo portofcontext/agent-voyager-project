@@ -96,11 +96,13 @@ async def replay(rec: Recorder, clock: Clock, root: Path, events: list[dict]) ->
             parts.append(Text(text=last))
         calls = []
         for offset, native in enumerate(record.get("tool_calls") or [], 1):
+            # Native protobuf JSON omits an empty arguments object.
+            arguments = native.get("args", {})
             tool_index = idx + offset
             hook = pre.get(tool_index)
             if hook:
                 called = hook["toolCall"]
-                if called["name"] != native["name"] or called["args"] != native["args"]:
+                if called["name"] != native["name"] or called.get("args", {}) != arguments:
                     raise ValueError("Antigravity tool hook does not match its planner response")
                 call_id = called["id"]
             else:
@@ -108,7 +110,7 @@ async def replay(rec: Recorder, clock: Clock, root: Path, events: list[dict]) ->
                 # their result steps in the planner's call order, as in Harbor.
                 call_id = f"agy-{conversation}-{tool_index}"
             calls.append((tool_index, call_id))
-            parts.append(Call(id=call_id, name=native["name"], arguments=native["args"]))
+            parts.append(Call(id=call_id, name=native["name"], arguments=arguments))
         clock.advance(updates.get(idx, {}).get("duration_seconds", 0))
         await rec.step(
             parts,

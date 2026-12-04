@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- Antigravity records empty tool arguments when the native transcript omits
+  the empty object. Release validation covers direct Gemini API credentials,
+  authenticated HTTP MCP, and cancellation during tool execution.
+
 - Harbor consumer checks and the ATIF example share a dependency file that
   pins OpenTelemetry API to the version compatible with the viewer's FastAPI
   telemetry calls.

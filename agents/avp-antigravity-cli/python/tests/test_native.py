@@ -183,6 +183,15 @@ def test_two_tools_in_one_response(tmp_path, endpoint):
     assert doc["final_metrics"]["total_prompt_tokens"] == 200
 
 
+@pytest.mark.parametrize("name", ["read_file", "avp_conformance_missing"])
+def test_empty_arguments_are_recorded(tmp_path, endpoint, name):
+    endpoint[2].append([{"functionCall": {"name": name, "args": {}}}])
+    doc = run(tmp_path, endpoint)
+    assert len(atif.responses(doc)) == 2
+    assert atif.calls(doc)[0]["arguments"] == {}
+    assert atif.results(doc)
+
+
 def test_invalid_arguments_are_results(tmp_path, endpoint):
     endpoint[2].append([{"functionCall": {"name": "read_file", "args": {"wrong": "value"}}}])
     doc = run(tmp_path, endpoint)
@@ -283,3 +292,157 @@ def test_failed_mcp_stops_before_model_request(tmp_path, endpoint):
         expected_error="mcp_connect_failed",
     )
     assert not endpoint[1]
+
+
+@pytest.fixture
+def http_mcp():
+    import importlib.util
+
+    fixture = Path(__file__).resolve().parents[4] / "testing/mcp/avp_test_mcp.py"
+    spec = importlib.util.spec_from_file_location("avp_test_mcp", fixture)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    calls = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            self.send_error(405)
+
+        def do_POST(self):
+            if self.headers.get("Authorization") != "Bearer fixture-secret":
+                self.send_error(401)
+                return
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            calls.append(request["method"])
+            if "id" not in request:
+                self.send_response(202)
+                self.end_headers()
+                return
+            body = json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": request["id"],
+                    **module.respond(request["method"], request.get("params", {})),
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/mcp", calls
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.mark.parametrize("authorized", [True, False])
+def test_native_http_mcp_authentication(tmp_path, endpoint, http_mcp, monkeypatch, authorized):
+    monkeypatch.setenv("AVP_MCP_TEST_TOKEN", "Bearer fixture-secret" if authorized else "wrong")
+    endpoint[2].append(
+        [
+            {
+                "functionCall": {
+                    "name": "mcp_avp_fixture_Avptest_Echo",
+                    "args": {"text": "HTTP_MCP", "toolSummary": "Echo test"},
+                }
+            }
+        ]
+    )
+    doc = run(
+        tmp_path,
+        endpoint,
+        expected_error=None if authorized else "mcp_connect_failed",
+        mcp_servers=[
+            {
+                "id": "fixture",
+                "type": "http",
+                "url": http_mcp[0],
+                "headers": {"Authorization": {"env": "AVP_MCP_TEST_TOKEN"}},
+            }
+        ],
+    )
+    assert "fixture-secret" not in json.dumps(doc)
+    if authorized:
+        assert "tools/call" in http_mcp[1]
+        assert "HTTP_MCP" in str(atif.results(doc)[0])
+        assert atif.mcp_server(doc, atif.calls(doc)[0]) == "fixture"
+    else:
+        assert not endpoint[1]
+        assert not http_mcp[1]
+
+
+def test_native_cancellation_preserves_tool_call(tmp_path, endpoint):
+    import shlex
+    import time
+
+    marker = tmp_path / "started"
+    endpoint[2].append(
+        [
+            {
+                "functionCall": {
+                    "name": "run_command",
+                    "args": {
+                        "CommandLine": f"touch {shlex.quote(str(marker))}; sleep 30",
+                        "toolSummary": "Wait for cancellation",
+                        "WaitMsBeforeAsync": 10000,
+                    },
+                }
+            }
+        ]
+    )
+    commission = {
+        "avp_version": "0.1",
+        "run_id": "cancel",
+        "prompt": "Wait",
+        "model": {
+            "provider": "google",
+            "id": "avp-test",
+            "base_url": endpoint[0],
+            "credential": {"proxy": "test"},
+        },
+    }
+    output = tmp_path / "trajectory.json"
+    process = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "avp_antigravity_cli.cli",
+            "run",
+            "--commission",
+            json.dumps(commission),
+            "--out",
+            str(output),
+        ],
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 25
+        while not marker.exists() and time.monotonic() < deadline and process.poll() is None:
+            time.sleep(0.05)
+        assert marker.exists(), "Antigravity never started the native command"
+        process.terminate()
+        _, stderr = process.communicate(timeout=20)
+        assert output.exists(), stderr
+        doc = atif.load(output)
+        assert process.returncode == 130
+        assert atif.meta(doc)["stop_reason"] == "interrupted"
+        assert atif.calls(doc)[0]["function_name"] == "run_command"
+        assert atif.meta(atif.results(doc)[0])["is_error"] is True
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
