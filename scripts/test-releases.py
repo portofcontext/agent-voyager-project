@@ -14,6 +14,27 @@ import release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_build_manifest_excludes_uv_output_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+
+            def fake_run(*args, **kwargs):
+                if args[:2] == ("uv", "build"):
+                    (output / "adapter.whl").write_bytes(b"wheel")
+                    (output / "adapter.tar.gz").write_bytes(b"source")
+                    (output / ".gitignore").write_text("*")
+                return "commit"
+
+            with (
+                patch.object(release, "run", side_effect=fake_run),
+                patch.object(release, "verify_install"),
+            ):
+                release.build("agent-antigravity-cli", output)
+            manifest = json.loads((output / "release.json").read_text())
+            self.assertEqual(set(manifest["sha256"]), {"adapter.whl", "adapter.tar.gz"})
+            self.assertNotIn(".gitignore", (output / "SHA256SUMS").read_text())
+            self.assertFalse((output / ".gitignore").exists())
+
     def test_tag_round_trips_each_package(self) -> None:
         for package in release.PACKAGES:
             with self.subTest(package=package):

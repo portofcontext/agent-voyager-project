@@ -176,6 +176,9 @@ def build(package: str, out: Path) -> None:
         run("uv", "build", "--no-sources", "--out-dir", str(out), cwd=directory)
         archive = next(out.glob("*.whl"))
     verify_install(package, archive)
+    # uv's output-directory marker is not a release artifact. Shell upload
+    # globs omit it, so including it would leave an unverifiable manifest.
+    (out / ".gitignore").unlink(missing_ok=True)
     artifacts = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(out.iterdir())
     }

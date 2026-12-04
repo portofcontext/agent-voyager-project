@@ -23,6 +23,9 @@
 
 ### Fixed
 
+- Release manifests exclude uv's output-directory marker, which the asset
+  upload does not include.
+
 - Antigravity records empty tool arguments when the native transcript omits
   the empty object. Release validation covers direct Gemini API credentials,
   authenticated HTTP MCP, and cancellation during tool execution.
