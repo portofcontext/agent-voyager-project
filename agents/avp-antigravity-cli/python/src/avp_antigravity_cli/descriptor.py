@@ -9,6 +9,7 @@ from avp.descriptor import AgentDescriptor, ModelPattern, Tool
 
 NAME = "avp-antigravity-cli"
 RUNTIME_VERSION = "1.5.24"
+MODEL_ALIAS = "avp-commissioned-model"
 
 
 def describe() -> AgentDescriptor:

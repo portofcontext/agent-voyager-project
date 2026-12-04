@@ -19,7 +19,7 @@ from avp.descriptor import Tool
 from avp.recorder import Recorder
 from avp.utils.run_plan import plan_run
 from avp_antigravity_cli import commission as cm
-from avp_antigravity_cli.descriptor import RUNTIME_VERSION, describe
+from avp_antigravity_cli.descriptor import MODEL_ALIAS, RUNTIME_VERSION, describe
 from avp_antigravity_cli.translate import Clock, lines, replay
 
 
@@ -127,7 +127,7 @@ async def run(received: JsonValue, sink: TrajectorySink) -> None:
             "--agent",
             "avp",
             "--model",
-            c.model.id,
+            MODEL_ALIAS,
             "--output-format",
             "stream-json",
             "--settings",

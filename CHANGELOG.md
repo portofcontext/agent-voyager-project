@@ -19,6 +19,11 @@
 
 ### Fixed
 
+- Antigravity selects commissioned model IDs through a private custom-model
+  alias, avoiding native thinking-preset aliases that refused real Gemini
+  models. Live Gemini 3.8 Flash validation through a Vertex AI credential
+  proxy covers file reads, MCP tools, structured output, and recorded usage.
+
 - Antigravity records the native platform-specific command description, pins
   GitHub Release 1.5.24 with checksum verification, and loads commissioned
   hooks and MCP servers explicitly with ambient inheritance disabled. Native

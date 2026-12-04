@@ -76,10 +76,16 @@ the conversation and result-step index.
   used here do not expose the original MCP `structuredContent` or image blocks.
 - Workspaces with discovered executable agent customizations are refused;
   ordinary workspace instructions can still affect the native prompt.
-- Native HTTP MCP authentication, live Google calls, and sandbox conformance
-  remain unvalidated. Stdio MCP is covered by the native fixture suite.
+- Native HTTP MCP authentication and sandbox conformance remain unvalidated. Stdio MCP is covered by the native fixture suite.
 
 ## Verification
+
+A live Gemini 3.8 Flash smoke test passed through a local credential proxy to
+Vertex AI using a short-lived `gcloud` token. It covered a file read, stdio MCP
+echo and addition calls, schema-constrained output, and ATIF usage matching the
+provider responses. This validates the proxy path; direct Gemini API-key
+authentication remains unvalidated. `gcloud auth login` alone does not supply
+the `GEMINI_API_KEY` expected by the direct path.
 
 The normal check uses recorded native-shaped fixtures and skips the opt-in
 runtime suite. Run the real binary against a local Gemini endpoint, without

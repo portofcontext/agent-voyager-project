@@ -46,8 +46,14 @@ Native CI covers Linux and macOS, including platform-specific tool descriptions,
 ambient-rule exclusion, grouped calls, errors, commissioned skills, stdio MCP,
 and structured output. The fixture endpoint makes no paid model calls.
 
-Live Google calls, HTTP MCP/authentication, sandbox conformance, and interrupted
-runs still require validation before release. Delegation, browser/vision,
+Live Gemini 3.8 Flash validation passed through a local Vertex AI credential
+proxy using a short-lived `gcloud` token. The run verified file reads, stdio MCP,
+structured output, and token totals against the provider responses. It also
+exposed a native model-preset alias collision; the adapter now uses a private
+custom-model selector to preserve the commissioned API model ID.
+
+Direct Gemini API-key authentication, HTTP MCP/authentication, sandbox
+conformance, and interrupted runs still require validation before release. Delegation, browser/vision,
 persistent memory, and compaction remain outside the validated subset.
 
 Follow the [release guide](../releases/README.md): publish the adapter after

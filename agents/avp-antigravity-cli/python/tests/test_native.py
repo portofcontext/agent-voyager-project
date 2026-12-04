@@ -112,10 +112,28 @@ def run(tmp_path, endpoint, *, expected_error=None, **overrides):
     for name, tool in offered.items():
         assert tool["parametersJsonSchema"] == recorded[name]["parameters"], name
         assert tool.get("description") == recorded[name].get("description"), name
+    model = commission["model"]["id"]
     assert all(
-        r.get("model_name", doc["agent"]["model_name"]) == "avp-test" for r in atif.responses(doc)
+        r["path"] == f"/v1beta/models/{model}:streamGenerateContent?alt=sse" for r in endpoint[1]
+    )
+    assert all(
+        r.get("model_name", doc["agent"]["model_name"]) == model for r in atif.responses(doc)
     )
     return doc
+
+
+@pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-3.5-flash-lite"])
+def test_builtin_model_presets_do_not_change_commissioned_id(tmp_path, endpoint, model):
+    run(
+        tmp_path,
+        endpoint,
+        model={
+            "provider": "google",
+            "id": model,
+            "base_url": endpoint[0],
+            "credential": {"proxy": "test"},
+        },
+    )
 
 
 def test_real_native_response_and_usage(tmp_path, endpoint):

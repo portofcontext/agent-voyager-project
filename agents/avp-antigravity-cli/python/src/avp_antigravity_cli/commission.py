@@ -9,6 +9,7 @@ from pathlib import Path
 from avp.commission import Commission, EnvSecret, McpServerStdio, ProxySecret
 from avp.utils.run_plan import RunPlan
 from avp_antigravity_cli import hook
+from avp_antigravity_cli.descriptor import MODEL_ALIAS
 
 
 def refusal(c: Commission, plan: RunPlan) -> str | None:
@@ -137,7 +138,9 @@ def configure(c: Commission, plan: RunPlan, root: Path) -> tuple[dict[str, str],
     (plugin / "hooks.json").write_text(json.dumps({"avp": hooks}))
     settings = {
         "modelProvider": "gemini",
-        "customModelsConfig": {"customModels": {c.model.id: {"modelName": c.model.id}}},
+        # Built-in model IDs can resolve to native thinking presets before custom
+        # model lookup. A private alias preserves the exact commissioned API ID.
+        "customModelsConfig": {"customModels": {MODEL_ALIAS: {"modelName": c.model.id}}},
         "artifactReviewPolicy": "always-proceed",
         "allowNonWorkspaceAccess": True,
         "agentMode": "accept-edits",
