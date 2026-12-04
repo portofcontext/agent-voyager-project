@@ -4,6 +4,10 @@
 
 ### Release preparation
 
+- CLI 0.8.4 adds released Antigravity adapter 0.0.2. Installation builds locally
+  and verifies the pinned Google runtime archive. Image publication excludes
+  adapters marked for local builds; historical Gemini artifacts remain intact.
+
 - CLI 0.8.2 includes the released Hermes image and Claude Code 0.2.6 patch.
   Image builds exclude versions
   already pinned in the catalog, even when registry lookups fail.
@@ -18,6 +22,13 @@
 - CLI updates install the SDK artifact declared by the release manifest.
 
 ### Fixed
+
+- Release manifests exclude uv's output-directory marker, which the asset
+  upload does not include.
+
+- Antigravity records empty tool arguments when the native transcript omits
+  the empty object. Release validation covers direct Gemini API credentials,
+  authenticated HTTP MCP, and cancellation during tool execution.
 
 - Harbor consumer checks and the ATIF example share a dependency file that
   pins OpenTelemetry API to the version compatible with the viewer's FastAPI
@@ -58,8 +69,8 @@
 
 - Replace the Gemini CLI source adapter with a native Antigravity CLI
   adapter, including ATIF recording, MCP, skills, structured output, and native
-  integration checks. The old built-in image is removed; the Antigravity image
-  awaits adapter publication. See the [review notes](docs/adapters/antigravity-migration.md).
+  integration checks. The old built-in entry is removed; Antigravity installs from released
+  packages through a local image build. See the [review notes](docs/adapters/antigravity-migration.md).
 - A Hermes Agent adapter configures the native runtime and records model
   responses, tool results, parallel delegated tasks, compaction, and usage as
   ATIF trajectories. Anthropic, OpenAI, and OpenRouter use native clients;

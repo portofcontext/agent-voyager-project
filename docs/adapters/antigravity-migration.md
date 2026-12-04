@@ -40,7 +40,7 @@ and the supported subset.
   the [Google terms](https://antigravity.google/terms). The Python package does
   not contain the native binary.
 
-## Validation and release handoff
+## Validation and distribution
 
 Native CI covers Linux and macOS, including platform-specific tool descriptions,
 ambient-rule exclusion, grouped calls, errors, commissioned skills, stdio MCP,
@@ -52,10 +52,18 @@ structured output, and token totals against the provider responses. It also
 exposed a native model-preset alias collision; the adapter now uses a private
 custom-model selector to preserve the commissioned API model ID.
 
-Direct Gemini API-key authentication, HTTP MCP/authentication, sandbox
-conformance, and interrupted runs still require validation before release. Delegation, browser/vision,
-persistent memory, and compaction remain outside the validated subset.
+Direct Gemini API-key validation also passed with a temporary restricted key,
+revoked after the run. Native tests cover HTTP MCP authentication, rejected
+credentials, and cancellation during a tool call. Sandbox checks exposed an
+empty-argument transcript omission, now normalized to an empty object.
+The `prompts-first` conformance case remains unsupported because exact system
+prompt replacement is unavailable. Delegation, browser/vision, persistent
+memory, compaction, and recovery of interrupted model streams remain outside
+the validated subset.
 
-Follow the [release guide](../releases/README.md): publish the adapter after
-validation, settle deployment image distribution, and then release the CLI
-replacement. Ready for review does not mean the adapter or image is published.
+Adapter 0.0.2 is distributed as a Python package without the native binary.
+CLI 0.8.4 installs it with a local Docker build that fetches the pinned Google
+archive and verifies its checksum. Image publication is disabled for this
+adapter in the catalog. Historical Gemini packages and images remain available
+for older CLI releases; the current source and catalog use Antigravity.
+Follow the [release guide](../releases/README.md) for later versions.

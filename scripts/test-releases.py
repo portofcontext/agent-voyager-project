@@ -1,5 +1,6 @@
 """Release tags must identify the exact package version being built."""
 
+import json
 import runpy
 import subprocess
 import tempfile
@@ -13,6 +14,27 @@ import release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_build_manifest_excludes_uv_output_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+
+            def fake_run(*args, **kwargs):
+                if args[:2] == ("uv", "build"):
+                    (output / "adapter.whl").write_bytes(b"wheel")
+                    (output / "adapter.tar.gz").write_bytes(b"source")
+                    (output / ".gitignore").write_text("*")
+                return "commit"
+
+            with (
+                patch.object(release, "run", side_effect=fake_run),
+                patch.object(release, "verify_install"),
+            ):
+                release.build("agent-antigravity-cli", output)
+            manifest = json.loads((output / "release.json").read_text())
+            self.assertEqual(set(manifest["sha256"]), {"adapter.whl", "adapter.tar.gz"})
+            self.assertNotIn(".gitignore", (output / "SHA256SUMS").read_text())
+            self.assertFalse((output / ".gitignore").exists())
+
     def test_tag_round_trips_each_package(self) -> None:
         for package in release.PACKAGES:
             with self.subTest(package=package):
@@ -66,6 +88,33 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "working-tree"):
                 release.tag("cli")
             run.assert_called_once_with("git", "status", "--porcelain")
+
+    def test_local_builds_are_never_published_or_pinned(self) -> None:
+        image_tools = runpy.run_path(str(release.ROOT / "scripts/agent-images.py"))
+        catalog = {
+            "agents": {
+                "local": {
+                    "agent_name": "avp-local",
+                    "version": "1",
+                    "image": None,
+                    "publish_image": False,
+                }
+            }
+        }
+        self.assertEqual(image_tools["matrix"](catalog), [])
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "builtins.json"
+
+            def forbidden_lookup(*args):
+                self.fail("local builds must not consult the registry")
+
+            with patch.dict(
+                image_tools["pin"].__globals__,
+                {"BUILTINS": output, "digest": forbidden_lookup},
+            ):
+                image_tools["pin"](catalog)
+            self.assertEqual(json.loads(output.read_text()), catalog)
+            self.assertIsNone(catalog["agents"]["local"]["image"])
 
     def test_unpublished_sdk_prevents_adapter_release(self) -> None:
         requests = []

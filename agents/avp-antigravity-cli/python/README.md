@@ -5,9 +5,17 @@ Replacement for the Gemini CLI adapter, using native Antigravity CLI
 configures a private profile and translates its transcript, stream events, and
 lifecycle hooks through the AVP Recorder.
 
-This adapter is not yet a released built-in image. See the
+Install the adapter through CLI 0.8.4 or later:
+
+```sh
+avp agent install antigravity-cli
+```
+
+The CLI builds locally from released adapter 0.0.2 and SDK packages, then
+downloads and verifies the native runtime. AVP does not publish an image
+containing Google's binary. See the
 [migration notes](../../../docs/adapters/antigravity-migration.md) for the
-confirmed runtime limits and release handoff.
+confirmed runtime limits.
 
 ## Development
 
@@ -71,21 +79,27 @@ the conversation and result-step index.
   refused: native 1.5.24 still offers that tool despite the custom-agent list.
   `PreToolUse` can deny execution but cannot hide it from the model.
 - Delegation, browser/vision tools, and persistent memory are not enabled.
-  Compaction responses and interrupted-run recovery need further native coverage.
+  Compaction responses and recovery of interrupted model streams need further
+  native coverage. Cancellation during a tool call is covered.
 - MCP observations preserve the native rendered text. The hooks and transcript
   used here do not expose the original MCP `structuredContent` or image blocks.
 - Workspaces with discovered executable agent customizations are refused;
   ordinary workspace instructions can still affect the native prompt.
-- Native HTTP MCP authentication and sandbox conformance remain unvalidated. Stdio MCP is covered by the native fixture suite.
+- Full sandbox conformance is not claimed: the `prompts-first` case requires
+  exact system-prompt replacement, which the runtime cannot provide.
 
 ## Verification
 
 A live Gemini 3.8 Flash smoke test passed through a local credential proxy to
 Vertex AI using a short-lived `gcloud` token. It covered a file read, stdio MCP
 echo and addition calls, schema-constrained output, and ATIF usage matching the
-provider responses. This validates the proxy path; direct Gemini API-key
-authentication remains unvalidated. `gcloud auth login` alone does not supply
+provider responses. A separate live run passed against the direct Gemini API using a temporary
+restricted API key, covering the same file, MCP, and structured-output flow.
+The key was revoked after validation. `gcloud auth login` alone does not supply
 the `GEMINI_API_KEY` expected by the direct path.
+
+Native fixtures also cover authenticated HTTP MCP, rejection of invalid MCP
+credentials, cancellation during a tool call, and empty tool arguments.
 
 The normal check uses recorded native-shaped fixtures and skips the opt-in
 runtime suite. Run the real binary against a local Gemini endpoint, without
