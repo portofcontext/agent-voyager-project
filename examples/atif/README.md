@@ -3,12 +3,12 @@
 The run's `trajectory.json` is already ATIF. This example uses Harbor's own
 models, trace extractor, and viewer. It does not import an AVP converter.
 
-Create a separate environment with the tested Harbor revision:
+Create a separate environment with the tested Harbor revision and viewer dependencies:
 
 ```sh
 uv venv /tmp/avp-harbor
 uv pip install --python /tmp/avp-harbor/bin/python \
-  'harbor @ git+https://github.com/harbor-framework/harbor.git@9c7a39b991d7e2205019f6be0598cbd22d84bfc3'
+  -r examples/atif/requirements.txt
 /tmp/avp-harbor/bin/python examples/atif/consume.py path/to/trajectory.json \
   --jobs /tmp/avp-harbor-jobs --conversations /tmp/conversations.json
 /tmp/avp-harbor/bin/harbor view /tmp/avp-harbor-jobs --jobs

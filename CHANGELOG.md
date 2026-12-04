@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- Harbor consumer checks and the ATIF example share a dependency file that
+  pins OpenTelemetry API to the version compatible with the viewer's FastAPI
+  telemetry calls.
+
 - Antigravity selects commissioned model IDs through a private custom-model
   alias, avoiding native thinking-preset aliases that refused real Gemini
   models. Live Gemini 3.8 Flash validation through a Vertex AI credential
