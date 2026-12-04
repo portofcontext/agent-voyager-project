@@ -23,6 +23,8 @@
 
 ### Fixed
 
+- The README lists Hermes and the released Antigravity install name.
+
 - Release manifests exclude uv's output-directory marker, which the asset
   upload does not include.
 

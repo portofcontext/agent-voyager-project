@@ -24,7 +24,9 @@ contain compiled code and a version-range dependency, without workspace paths.
 
 The [Antigravity CLI adapter](avp-antigravity-cli/python/README.md) replaces the
 Gemini CLI source adapter. Its [review notes](../docs/adapters/antigravity-migration.md)
-cover native interfaces and the remaining release work.
+cover native interfaces and runtime limits. `avp agent install antigravity-cli`
+builds the image locally from released packages and downloads the pinned native
+runtime with checksum verification.
 
 ## Hermes
 
