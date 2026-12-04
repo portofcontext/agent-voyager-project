@@ -6,7 +6,8 @@ builds, and the digests the CLI pins.
 
 An image is `ghcr.io/portofcontext/<agent_name>:<version>`, built from the
 released packages in the CLI's Dockerfile for the agent. `pin`
-fails when an agent's version has no published image.
+fails when a publishable agent's version has no published image. Agents with
+`publish_image: false` are built locally and excluded from both operations.
 """
 
 import argparse
@@ -34,6 +35,8 @@ def repository(agent: dict[str, str]) -> str:
 def matrix(catalog: dict) -> list[dict[str, str]]:
     pending = []
     for name, agent in catalog["agents"].items():
+        if not agent.get("publish_image", True):
+            continue
         image = f"{REGISTRY}/{repository(agent)}:{agent['version']}"
         # A recorded digest proves this version is published, even if the
         # registry is temporarily unavailable when the workflow runs.
@@ -69,6 +72,8 @@ def digest(repository: str, tag: str) -> str:
 
 def pin(catalog: dict) -> None:
     for name, agent in catalog["agents"].items():
+        if not agent.get("publish_image", True):
+            continue
         tag = agent["version"]
         agent["image"] = f"{REGISTRY}/{repository(agent)}:{tag}@{digest(repository(agent), tag)}"
         print(f"{name}: {agent['image']}")

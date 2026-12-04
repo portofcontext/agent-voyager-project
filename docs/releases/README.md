@@ -21,7 +21,7 @@ npm install https://github.com/portofcontext/agent-voyager-project/releases/down
 CLI:
 
 ```sh
-uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.2/avp_cli-0.8.2-py3-none-any.whl
+uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.3/avp_cli-0.8.3-py3-none-any.whl
 avp --help
 ```
 
@@ -83,6 +83,11 @@ by digest in `avp-cli/src/avp_cli/agents/builtins.json`.
 3. Make a new image package public in the organization's package settings.
 4. Run `make agent-images`, commit the image digests, and push before releasing
    the CLI.
+
+Agents marked `publish_image: false` in the catalog are excluded from image
+publication and pinning. Antigravity uses this setting: `avp agent install
+antigravity-cli` builds locally, downloads the pinned native runtime from Google,
+and verifies its checksum. AVP does not publish an image containing that binary.
 
 Without an image pin, or with `--build`, the CLI builds the packaged Dockerfile
 in an empty context. It installs the same released packages.

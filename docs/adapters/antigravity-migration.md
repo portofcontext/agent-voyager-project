@@ -40,7 +40,7 @@ and the supported subset.
   the [Google terms](https://antigravity.google/terms). The Python package does
   not contain the native binary.
 
-## Validation and release handoff
+## Validation and distribution
 
 Native CI covers Linux and macOS, including platform-specific tool descriptions,
 ambient-rule exclusion, grouped calls, errors, commissioned skills, stdio MCP,
@@ -61,6 +61,9 @@ prompt replacement is unavailable. Delegation, browser/vision, persistent
 memory, compaction, and recovery of interrupted model streams remain outside
 the validated subset.
 
-Follow the [release guide](../releases/README.md): publish the adapter after
-validation, settle deployment image distribution, and then release the CLI
-replacement. Ready for review does not mean the adapter or image is published.
+Adapter 0.0.1 is distributed as a Python package without the native binary.
+CLI 0.8.3 installs it with a local Docker build that fetches the pinned Google
+archive and verifies its checksum. Image publication is disabled for this
+adapter in the catalog. Historical Gemini packages and images remain available
+for older CLI releases; the current source and catalog use Antigravity.
+Follow the [release guide](../releases/README.md) for later versions.

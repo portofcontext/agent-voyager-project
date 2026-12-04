@@ -20,6 +20,8 @@ class Agent:
     image: str | None = None
     """The published image, pinned by digest. None when this agent's version
     has no published image, so its Dockerfile installs the released package."""
+    publish_image: bool = True
+    """False when distribution requires users to build the image locally."""
 
 
 @dataclass(frozen=True)
