@@ -21,7 +21,7 @@ npm install https://github.com/portofcontext/agent-voyager-project/releases/down
 CLI:
 
 ```sh
-uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.3/avp_cli-0.8.3-py3-none-any.whl
+uv tool install --with https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl https://github.com/portofcontext/agent-voyager-project/releases/download/cli-v0.8.4/avp_cli-0.8.4-py3-none-any.whl
 avp --help
 ```
 

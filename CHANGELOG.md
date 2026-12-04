@@ -4,7 +4,7 @@
 
 ### Release preparation
 
-- CLI 0.8.3 adds released Antigravity adapter 0.0.1. Installation builds locally
+- CLI 0.8.4 adds released Antigravity adapter 0.0.2. Installation builds locally
   and verifies the pinned Google runtime archive. Image publication excludes
   adapters marked for local builds; historical Gemini artifacts remain intact.
 

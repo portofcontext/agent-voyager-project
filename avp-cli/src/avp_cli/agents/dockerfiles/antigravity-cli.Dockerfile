@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && rm -rf /var/lib/apt/lists/*
 RUN uv --no-config pip install --system \
     https://github.com/portofcontext/agent-voyager-project/releases/download/sdk-python-v0.1.0b4/agent_voyager_project-0.1.0b4-py3-none-any.whl \
-    https://github.com/portofcontext/agent-voyager-project/releases/download/agent-antigravity-cli-v0.0.1/avp_antigravity_cli-0.0.1-py3-none-any.whl
+    https://github.com/portofcontext/agent-voyager-project/releases/download/agent-antigravity-cli-v0.0.2/avp_antigravity_cli-0.0.2-py3-none-any.whl
 RUN case "$(uname -m)" in \
       x86_64) archive=agy_cli_linux_x64.tar.gz; sha=65bbc9ed7e880eece4a7ff8a81c16fd7f469010384080708a531cf3f1fe1520e ;; \
       aarch64) archive=agy_cli_linux_arm64.tar.gz; sha=f52384af98841b81c8ed47748301688a3df011e47da67c5f0592c525a64f2a36 ;; \

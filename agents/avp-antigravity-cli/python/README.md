@@ -5,13 +5,13 @@ Replacement for the Gemini CLI adapter, using native Antigravity CLI
 configures a private profile and translates its transcript, stream events, and
 lifecycle hooks through the AVP Recorder.
 
-Install the adapter through CLI 0.8.3 or later:
+Install the adapter through CLI 0.8.4 or later:
 
 ```sh
 avp agent install antigravity-cli
 ```
 
-The CLI builds locally from released adapter 0.0.1 and SDK packages, then
+The CLI builds locally from released adapter 0.0.2 and SDK packages, then
 downloads and verifies the native runtime. AVP does not publish an image
 containing Google's binary. See the
 [migration notes](../../../docs/adapters/antigravity-migration.md) for the

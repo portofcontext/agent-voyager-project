@@ -2,7 +2,7 @@
   "agents": {
     "antigravity-cli": {
       "agent_name": "avp-antigravity-cli",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "image": null,
       "publish_image": false
     },

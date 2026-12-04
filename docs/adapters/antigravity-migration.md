@@ -61,8 +61,8 @@ prompt replacement is unavailable. Delegation, browser/vision, persistent
 memory, compaction, and recovery of interrupted model streams remain outside
 the validated subset.
 
-Adapter 0.0.1 is distributed as a Python package without the native binary.
-CLI 0.8.3 installs it with a local Docker build that fetches the pinned Google
+Adapter 0.0.2 is distributed as a Python package without the native binary.
+CLI 0.8.4 installs it with a local Docker build that fetches the pinned Google
 archive and verifies its checksum. Image publication is disabled for this
 adapter in the catalog. Historical Gemini packages and images remain available
 for older CLI releases; the current source and catalog use Antigravity.
