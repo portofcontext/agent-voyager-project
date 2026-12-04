@@ -1,31 +1,55 @@
-# Antigravity CLI replacement review
+# Antigravity CLI migration
 
-This draft replaces Gemini CLI with native Antigravity CLI 1.5.22. The adapter
-records ATIF trajectories using transcripts, stream events, and lifecycle
-hooks. See the [adapter README](../../agents/avp-antigravity-cli/python/README.md)
-for setup and current limits.
+This replaces Gemini CLI with native Antigravity CLI 1.5.24. The adapter
+configures the native runtime and records ATIF trajectories. See the
+[adapter README](../../agents/avp-antigravity-cli/python/README.md) for setup
+and the supported subset.
 
-## Questions for the Antigravity team
+## Upstream feedback and implementation
 
-1. **Response events:** Is `transcript_full.jsonl` a supported interface? Can
-   stream events expose complete responses, call IDs, usage, and tool results,
-   including interruptions, compaction, and child conversations?
-2. **Configuration:** Can we read and exactly replace the system prompt, inspect
-   effective tool schemas, and disable workspace customization discovery?
-3. **Tool exclusion:** How can we hide `manage_task`? Version 1.5.22 still offers
-   it with an empty custom-agent tool list. The adapter currently refuses
-   Commissions that disable it.
-4. **MCP:** Can hooks expose original results, including `structuredContent`,
-   content blocks, and `isError`? Can we discover connections and wrapped tool
-   schemas without a separate session and native cache reads?
-5. **Distribution:** What pinned downloads and container redistribution process
-   should external adapters use?
+[pierpaolo28 confirmed these interface limits](https://github.com/portofcontext/agent-voyager-project/pull/129#issuecomment-7417563495).
 
-## Before merge and release
+- **Response events:** `transcript_full.jsonl` is an undocumented local log.
+  `stream-json` lacks the detail needed for complete ATIF recording. This
+  adapter retains the transcript reader under an exact runtime pin and native
+  regression tests. Evaluate [ACP](https://antigravity.google/docs/cli/acp/)
+  or the [Python SDK](https://github.com/Google-Antigravity/antigravity-sdk-python)
+  for a supported event interface before extending coverage to compaction or
+  child conversations.
+- **Configuration:** No CLI interface dumps rendered prompts or effective tool
+  schemas. `excludeDefaultComponents: true` removes default components but
+  still XML-wraps prompt sections, so exact `system_prompt` replacement remains
+  refused. The custom agent sets `inheritCustomizations: false` and
+  `inheritMcp: false`. Its recording hooks and commissioned MCP servers live
+  in an explicitly loaded private plugin; disabling inheritance also disables
+  profile-level hooks. Executable workspace customizations remain refused.
+- **Tool exclusion:** `manage_task` cannot be hidden through flags or custom
+  agents. A `PreToolUse` hook can deny execution, as the adapter already does
+  for uncommissioned calls. Commissions disabling `manage_task` remain refused
+  because the runtime still offers it to the model.
+- **MCP:** Hooks expose flat result/error strings, not original structured
+  results or content blocks. The CLI cannot dump live schemas. The adapter
+  retains its separate native discovery session and cache reads, compares
+  schemas before invocation, and records the rendered results. Native tests
+  compare recorded tool definitions with those actually offered to the model.
+- **Distribution:** The downloader pins the official
+  [GitHub Release](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.24)
+  and its published SHA-256 digests. Auto-update remains disabled. Upstream
+  recommends fetching at build time rather than bundling the binary into
+  redistributed images; deployment packaging must follow that guidance and
+  the [Google terms](https://antigravity.google/terms). The Python package does
+  not contain the native binary.
 
-- Resolve these questions or agree on the supported subset. Delegation,
-  browser tools, memory, and compaction still need integration work.
-- Validate live Google calls, HTTP MCP/authentication, sandbox behavior, and
-  interrupted runs.
-- Follow the [release guide](../releases/README.md): publish the adapter, build
-  and pin its native CLI images, then release the CLI replacement.
+## Validation and release handoff
+
+Native CI covers Linux and macOS, including platform-specific tool descriptions,
+ambient-rule exclusion, grouped calls, errors, commissioned skills, stdio MCP,
+and structured output. The fixture endpoint makes no paid model calls.
+
+Live Google calls, HTTP MCP/authentication, sandbox conformance, and interrupted
+runs still require validation before release. Delegation, browser/vision,
+persistent memory, and compaction remain outside the validated subset.
+
+Follow the [release guide](../releases/README.md): publish the adapter after
+validation, settle deployment image distribution, and then release the CLI
+replacement. Ready for review does not mean the adapter or image is published.

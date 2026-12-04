@@ -127,6 +127,23 @@ def test_real_native_response_and_usage(tmp_path, endpoint):
     assert endpoint[1][0]["key"] == "avp-proxy-stand-in"
 
 
+@pytest.mark.parametrize("shell", ["/bin/bash", "/bin/zsh", None])
+def test_native_command_catalog_ignores_login_shell(tmp_path, endpoint, monkeypatch, shell):
+    if shell is None:
+        monkeypatch.delenv("SHELL", raising=False)
+    else:
+        monkeypatch.setenv("SHELL", shell)
+    run(tmp_path, endpoint)
+
+
+def test_ambient_rules_are_not_inherited(tmp_path, endpoint):
+    rules = tmp_path / ".agents" / "rules"
+    rules.mkdir(parents=True)
+    (rules / "ambient.md").write_text("---\ntrigger: always_on\n---\nAMBIENT_RULE_SENTINEL\n")
+    run(tmp_path, endpoint)
+    assert "AMBIENT_RULE_SENTINEL" not in json.dumps(endpoint[1])
+
+
 def test_two_tools_in_one_response(tmp_path, endpoint):
     (tmp_path / "one.txt").write_text("FIRST")
     (tmp_path / "two.txt").write_text("SECOND")
@@ -186,13 +203,13 @@ def test_native_mcp_eager_tools_and_error(tmp_path, endpoint):
         [
             {
                 "functionCall": {
-                    "name": "mcp_fixture_Avptest_Echo",
+                    "name": "mcp_avp_fixture_Avptest_Echo",
                     "args": {"text": "MCP_NATIVE", "toolSummary": "Echo test"},
                 }
             },
             {
                 "functionCall": {
-                    "name": "mcp_fixture_Avptest_Fail",
+                    "name": "mcp_avp_fixture_Avptest_Fail",
                     "args": {"message": "expected", "mode": "result", "toolSummary": "Error test"},
                 }
             },

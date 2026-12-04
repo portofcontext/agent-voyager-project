@@ -100,8 +100,12 @@ jobs:
         run: uv run --project agents/avp-hermes/python pytest -q agents/avp-hermes/python/tests/test_native.py
 
   antigravity-native:
-    name: Antigravity native integration
-    runs-on: ubuntu-latest
+    name: Antigravity native integration (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

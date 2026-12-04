@@ -19,6 +19,11 @@
 
 ### Fixed
 
+- Antigravity records the native platform-specific command description, pins
+  GitHub Release 1.5.24 with checksum verification, and loads commissioned
+  hooks and MCP servers explicitly with ambient inheritance disabled. Native
+  CI covers Linux and macOS.
+
 - Hermes isolates MCP server toolsets from built-in names, preserves complete
   compaction responses, and saves original MCP structured results and images.
   Its captured tool catalog includes Nous Research's MIT attribution.
@@ -42,7 +47,7 @@
 
 ### Added
 
-- Replace the Gemini CLI source adapter with a draft native Antigravity CLI
+- Replace the Gemini CLI source adapter with a native Antigravity CLI
   adapter, including ATIF recording, MCP, skills, structured output, and native
   integration checks. The old built-in image is removed; the Antigravity image
   awaits adapter publication. See the [review notes](docs/adapters/antigravity-migration.md).

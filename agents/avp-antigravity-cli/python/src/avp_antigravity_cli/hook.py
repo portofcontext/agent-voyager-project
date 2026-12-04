@@ -21,7 +21,7 @@ def main():
         catalog = {}
         cache = root / "profile/.gemini/antigravity-cli/mcp"
         for name in config["mcp_servers"]:
-            directory = cache / name
+            directory = cache / f"avp_{name}"
             if not directory.is_dir():
                 event["avp_mcp_error"] = f"Antigravity did not connect to MCP server {name}"
                 break

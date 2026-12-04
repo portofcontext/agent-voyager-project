@@ -55,8 +55,8 @@ def enable_mcp(root: Path) -> list[Tool]:
 
     tools = [
         Tool(
-            name=f"mcp_{server}_{tool['name']}",
-            description=f"This is a tool from the {server} MCP server.\n{tool.get('description', '')}",
+            name=f"mcp_avp_{server}_{tool['name']}",
+            description=f"This is a tool from the avp_{server} MCP server.\n{tool.get('description', '')}",
             inputSchema=schema(tool),
             mcp_server_id=server,
         )
@@ -64,7 +64,7 @@ def enable_mcp(root: Path) -> list[Tool]:
         for tool in entries
     ]
     tools.extend(Tool.model_validate(t) for t in native["tools"])
-    config_path = root / "profile/.gemini/config/mcp_config.json"
+    config_path = root / "profile/.gemini/config/plugins/avp/mcp_config.json"
     config = json.loads(config_path.read_text())
     for server, entries in catalog.items():
         config["mcpServers"][server]["tools"] = {

@@ -24,7 +24,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         archive = Path(directory) / "runtime.tar.gz"
         urllib.request.urlretrieve(release["url"], archive)
-        if hashlib.sha512(archive.read_bytes()).hexdigest() != release["sha512"]:
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != release["sha256"]:
             raise ValueError("Antigravity download checksum mismatch")
         with tarfile.open(archive) as contents:
             contents.extractall(args.directory, filter="data")

@@ -17,7 +17,7 @@ def refusal(c: Commission, plan: RunPlan) -> str | None:
     if c.system_prompt is not None:
         return "The native CLI appends instructions to custom-agent prompts; exact system_prompt replacement is unavailable"
     if "manage_task" in plan.turned_off.tools:
-        return "Antigravity CLI 1.5.22 always offers manage_task; this adapter cannot hide it"
+        return "Antigravity CLI 1.5.24 always offers manage_task; this adapter cannot hide it"
     if c.skills and "read_file" in plan.turned_off.tools:
         return "Commissioned skills require the native read_file tool"
     # The launcher supplies the workspace. Refuse ambient executable
@@ -57,6 +57,11 @@ def configure(c: Commission, plan: RunPlan, root: Path) -> tuple[dict[str, str],
     profile = root / "profile"
     config = profile / ".gemini" / "config"
     (config / "agents").mkdir(parents=True)
+    # Load only this explicit plugin when ambient inheritance is disabled.
+    # Profile-level hooks would otherwise be disabled along with workspace hooks.
+    plugin = config / "plugins" / "avp"
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.json").write_text(json.dumps({"name": "avp", "version": "0.0.1"}))
     servers = {}
     for server in c.mcp_servers or []:
         if isinstance(server, McpServerStdio):
@@ -75,7 +80,7 @@ def configure(c: Commission, plan: RunPlan, root: Path) -> tuple[dict[str, str],
                 },
             }
         servers[server.id] = {**entry, "timeoutSeconds": 10}
-    (config / "mcp_config.json").write_text(json.dumps({"mcpServers": servers}))
+    (plugin / "mcp_config.json").write_text(json.dumps({"mcpServers": servers}))
     enabled = [t["function"]["name"] for t in plan.agent.tool_definitions or []]
     if c.output_schema is not None:
         enabled.append("finish")
@@ -84,6 +89,9 @@ def configure(c: Commission, plan: RunPlan, root: Path) -> tuple[dict[str, str],
         "description": "Commissioned coding agent",
         "mainAgent": True,
         "subagent": False,
+        "inheritCustomizations": False,
+        "inheritMcp": False,
+        "plugins": [str(plugin)],
         "tools": enabled,
     }
     skills = []
@@ -126,7 +134,7 @@ def configure(c: Commission, plan: RunPlan, root: Path) -> tuple[dict[str, str],
             "Stop",
         )
     }
-    (config / "hooks.json").write_text(json.dumps({"avp": hooks}))
+    (plugin / "hooks.json").write_text(json.dumps({"avp": hooks}))
     settings = {
         "modelProvider": "gemini",
         "customModelsConfig": {"customModels": {c.model.id: {"modelName": c.model.id}}},
