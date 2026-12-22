@@ -1,6 +1,6 @@
 [project]
 name = "avp-claude-agent-sdk"
-version = "0.2.6"
+version = "0.2.7"
 description = "AVP agent over Claude Code through the Claude Agent SDK."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

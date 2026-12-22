@@ -4,6 +4,10 @@
 
 ### Release preparation
 
+- Claude Code adapter 0.2.7 runs Claude Code 2.1.352, which assumes a 1M
+  context window for models it does not recognize. The earlier pin assumed
+  200k, so runs on newer models compacted early and failed.
+
 - CLI 0.8.4 adds released Antigravity adapter 0.0.2. Installation builds locally
   and verifies the pinned Google runtime archive. Image publication excludes
   adapters marked for local builds; historical Gemini artifacts remain intact.
