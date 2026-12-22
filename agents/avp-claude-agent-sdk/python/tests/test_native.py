@@ -15,6 +15,7 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("AVP_TEST_CLAUDE") != "1", reason="native Claude integration is opt-in"
 )
 ROOT = Path(__file__).resolve().parents[4]
+UNKNOWN_MODEL = "claude-unreleased-9"
 
 
 @pytest.fixture
@@ -44,7 +45,7 @@ def endpoint(tmp_path, monkeypatch):
                 "stop_reason": None,
                 "stop_sequence": None,
                 "usage": {
-                    "input_tokens": index * 10,
+                    "input_tokens": 300_000 if body["model"] == UNKNOWN_MODEL else index * 10,
                     "output_tokens": 0,
                     "cache_read_input_tokens": 3,
                     "cache_creation_input_tokens": 2,
@@ -168,3 +169,21 @@ def test_native_gateway_bearer_auth_is_launcher_owned(endpoint, tmp_path, monkey
         headers[0].get("authorization", headers[0].get("Authorization"))
         == "Bearer avp-gateway-token"
     )
+
+
+def test_a_model_claude_code_does_not_know_gets_a_1m_window(endpoint, tmp_path):
+    """Past 200k tokens, a smaller assumed window would compact and fail the run."""
+    url, requests, _, calls = endpoint
+    shell = {"type": "tool_use", "id": "call", "name": "Bash", "input": {"command": "true"}}
+    calls.append([shell])
+    _, events = run_cli(
+        tmp_path,
+        model={
+            **MODEL,
+            "id": UNKNOWN_MODEL,
+            "base_url": url,
+            "credential": {"proxy": "anthropic"},
+        },
+    )
+    assert atif.meta(events)["stop_reason"] == "converged"
+    assert len(requests) == 2

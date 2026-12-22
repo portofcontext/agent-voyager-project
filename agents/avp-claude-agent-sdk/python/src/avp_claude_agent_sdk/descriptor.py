@@ -8,7 +8,7 @@ from importlib.resources import files
 from avp.descriptor import AgentDescriptor, ModelPattern
 
 AGENT_NAME = "avp-claude-agent-sdk"
-CLAUDE_VERSION = "2.1.303"
+CLAUDE_VERSION = "2.1.352"
 
 
 @cache

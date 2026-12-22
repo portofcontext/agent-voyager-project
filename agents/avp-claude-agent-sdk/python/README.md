@@ -5,7 +5,7 @@ Claude Code owns the model calls and tools. This package maps a Commission into
 native options and reports the run through the AVP SDK's Recorder.
 
 The standalone project pins Claude Agent SDK `0.2.87`. The image installs
-Claude Code `2.1.303` and Node 24 when built, with Python 3.14 as the agent runtime.
+Claude Code `2.1.352` and Node 24 when built, with Python 3.14 as the agent runtime.
 
 From this project:
 
