@@ -13,7 +13,7 @@ from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, SystemMessage
 
 OUT = Path(__file__).resolve().parents[1] / "src/avp_claude_agent_sdk/catalog.json"
 CLI = os.environ.get("AVP_CLAUDE_CLI", "claude")
-VERSION = "2.1.303"
+VERSION = "2.1.352"
 
 
 async def capture():
@@ -52,6 +52,7 @@ async def capture():
                     "CLAUDE_CONFIG_DIR": home,
                     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
                     "DISABLE_AUTOUPDATER": "1",
+                    "ENABLE_TOOL_SEARCH": "false",
                     "CLAUDE_CODE_USE_BEDROCK": "0",
                     "CLAUDE_CODE_USE_VERTEX": "0",
                     "CLAUDE_CODE_USE_FOUNDRY": "0",
