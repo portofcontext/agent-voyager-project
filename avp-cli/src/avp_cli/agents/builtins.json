@@ -8,8 +8,7 @@
     },
     "claude-code": {
       "agent_name": "avp-claude-agent-sdk",
-      "version": "0.2.6",
-      "image": "ghcr.io/portofcontext/avp-claude-agent-sdk:0.2.6@sha256:cb740b5c46e0104a7d5d88ae4de0a11844da89447075bb7dae722695d28f5066"
+      "version": "0.2.7"
     },
     "codex": {
       "agent_name": "avp-codex",
